@@ -7524,8 +7524,6 @@ def main(
         )
         n.remove("Line", idx)
 
-<<<<<<< HEAD
-=======
     first_year_myopic = (
         foresight in ["myopic", "perfect"] and params.horizons[0] == current_horizon
     )
@@ -7535,5 +7533,4 @@ def main(
     # After electric heating and industry demand have been subtracted
     scale_electricity_demand(n, options["electricity_demand_factors"])
 
->>>>>>> main
     logger.info("Completed sector components")
