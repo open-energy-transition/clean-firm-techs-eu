@@ -198,7 +198,7 @@ high-hydrogen:   # PyPSA 2040: defaults seem realistic/conservative through 2050
     cost_overwrites:
       electrolysis:
         investment: 1508.8015   # EUR/kW_e, PyPSA 2040
-        efficiency: 0.6532      # PyPSA 2040 (2050: 0.6994)
+        efficiency: 0.6532      # PyPSA 2040
       fuel cell:
         investment: 1269.013    # EUR/kW_e, PyPSA 2040
 low-hydrogen:    # PyPSA 2040 investment -40%, closer to Chinese costs
