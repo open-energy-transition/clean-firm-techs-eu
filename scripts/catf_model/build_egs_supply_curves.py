@@ -204,7 +204,9 @@ def assign_regions(
             )
             near = near[same_country]
         hit.loc[near.index, "name"] = near["name"]
-        logger.info(f"Snapped {len(near)} cells to a region within {snap_distance_km} km")
+        logger.info(
+            f"Snapped {len(near)} cells to a region within {snap_distance_km} km"
+        )
 
     out = res.assign(region=res.Cell_ID.map(hit.set_index("Cell_ID")["name"]))
     dropped = out.region.isna()
@@ -294,9 +296,7 @@ def weighted_quantile(x: pd.Series, weights: pd.Series, q: float) -> float:
     return float(x.values[order][np.searchsorted(cumulative, q * cumulative[-1])])
 
 
-def build_clusters(
-    res: pd.DataFrame, cfg: dict
-) -> tuple[pd.DataFrame, pd.DataFrame]:
+def build_clusters(res: pd.DataFrame, cfg: dict) -> tuple[pd.DataFrame, pd.DataFrame]:
     """
     Cap, allocate and cluster the resources into supply-curve steps.
 
@@ -343,7 +343,8 @@ def build_clusters(
     clusters.index.name = "cluster"
     members = pd.concat(member_rows)
     cluster_of = {
-        (bus, step): c for c, bus, step in zip(clusters.index, clusters.bus, clusters.step)
+        (bus, step): c
+        for c, bus, step in zip(clusters.index, clusters.bus, clusters.step)
     }
     members["cluster"] = [cluster_of[key] for key in zip(members.bus, members.step)]
     return clusters, members.drop(columns="step")
@@ -454,7 +455,9 @@ def build_egs_supply_curves(
         regions = regions.set_crs(4326)
 
     res = assign_regions(
-        load_resources(cfg["cost_data"], cfg["currency_factor"], cfg["min_resource_mw"]),
+        load_resources(
+            cfg["cost_data"], cfg["currency_factor"], cfg["min_resource_mw"]
+        ),
         regions,
         cfg["snap_distance_km"],
     )

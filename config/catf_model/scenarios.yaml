@@ -193,17 +193,19 @@ high-geothermal:
         # Site-level costs in the EU_EGS_SupplyCurves_GEOELEC.csv format
         cost_data: data/catf_model/EU_EGS_SupplyCurves_GEOELEC.csv
         # Optional per-year files in the same format; a horizon uses the latest
-        # entry at or before it. Membership and potentials always come from cost_data.
+        # entry at or before it. Cluster membership and potentials always come from cost_data.
         cost_data_by_year: {}
         # Data are 2025 EUR, the same as technology-data
         currency_factor: 1.0
-        # Per-year factors on subsurface (wells) and surface (ORC) costs,
+        #  Optional per-year Per-year factors on subsurface (wells) and surface (ORC) costs,
         # linear in between, flat outside
         cost_multipliers:
-          subsurface: {}
-          surface: {}
+          subsurface: {}   # e.g. {2030: 1.0, 2040: 0.80, 2050: 0.65}
+          surface: {}      # e.g. {2030: 1.0, 2050: 0.85}
 
         # --- resource selection
+        # Ranking and clustering metric: TotAnn (annualised capital + O&M)
+        # or CAPEX (installed surface + well).
         cost_metric: TotAnn   # ranking and clustering metric: TotAnn or CAPEX
         min_resource_mw: 0    # drop (cell, depth) resources below this size
         # Country caps (GW), allocated cheapest-first after every region gets
@@ -235,12 +237,21 @@ high-geothermal:
 
         # --- surface (ORC) price: one per bus, the capacity-weighted quantile
         # over the cheapest surface_cost_reference_gw of the bus's supply curve
+        # or over the whole curve if the bus was allocated less.
+        # Recomputed (and re-ranked) for every planning horizon.
         surface_cost_reference_gw: 20
         surface_cost_quantile: 0.5
+        # What the well link carries:
+        #   subsurface          - capacity-weighted subsurface CAPEX of the step
+        #   total_minus_surface - step's total CAPEX minus the regional surface
+        #                         price (step totals exact; only ORC over/undersizing
+        #                         is priced at the regional value)
         well_cost_basis: subsurface   # or total_minus_surface
 
         # --- performance
         capacity_factor_scale: 0.9357   # availability derate (1.0: PyPSA-Eur default)
+        # Cells whose centroid misses every bus region (coastlines) snap to the
+        # nearest region within this distance; beyond it they are dropped.
         snap_distance_km: 10            # snap coastal cells to a region within this distance
   adjustments:
     sector:

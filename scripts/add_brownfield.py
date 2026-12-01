@@ -443,19 +443,19 @@ def adjust_renewable_capacity_limits(
     n.generators["p_nom_max"] = n.generators["p_nom_max"].clip(lower=0)
 
 
-def adjust_egs_capacity_limits(
-    n: pypsa.Network, horizon: str
-):
+def adjust_egs_capacity_limits(n: pypsa.Network, horizon: str):
     egs_heat_links = n.links.query("carrier == 'geothermal heat'")
     existing = egs_heat_links.query("~p_nom_extendable")
 
     if existing.empty:
         return
-    grouper = existing.index.str.replace(f"-\d{4}$","",regex=True)
+    grouper = existing.index.str.replace(rf"-\d{4}$", "", regex=True)
     existing_cap = existing.groupby(grouper).p_nom.sum()
     existing_cap.index += f"-{horizon}"
 
-    existing_cap = existing_cap.reindex(egs_heat_links.index.intersection(existing_cap.index))
+    existing_cap = existing_cap.reindex(
+        egs_heat_links.index.intersection(existing_cap.index)
+    )
 
     n.links.loc[existing_cap.index, "p_nom_max"] -= existing_cap
     exceeded = existing_cap.index[n.links.loc[existing_cap.index, "p_nom_max"] < 0]
