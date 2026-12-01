@@ -160,7 +160,7 @@ catf_model:
           # Advanced: hydrogen, fuel and industry plants with carbon capture, and DAC.
           # Apart from CHP CC, as groups are summed before plotting: CHP CC supplies
           # electricity and heat, while these consume them
-          CC & DAC:
+          CC techs & DAC:
             color: "#2f9e94"
             carriers: [SMR CC, biogas to gas CC, biomass to liquid CC, biomass-to-methanol CC, DAC, gas for industry CC, solid biomass for industry CC, process emissions CC]
           Transport:
@@ -226,7 +226,7 @@ catf_model:
       - Storage & grid losses
       - Electricity demand
       - Electrolysis
-      - CC & DAC
+      - CC techs & DAC
       - Ammonia
       - Synthetic fuels
       - Heat pumps
@@ -358,7 +358,7 @@ catf_model:
           carriers: [biogas to gas, biomass to liquid, biomass-to-methanol]
         # Advanced: hydrogen, fuel and industry plants with carbon capture, and DAC
         # (DAC and industry capture have no energy output, so they only appear in the cost plot)
-        CC & DAC:
+        CC techs & DAC:
           color: "#2f9e94"
           carriers: [SMR CC, biogas to gas CC, biomass to liquid CC, biomass-to-methanol CC, DAC, gas for industry CC, solid biomass for industry CC, process emissions CC]
         Synthetic fuels:
@@ -446,7 +446,7 @@ catf_model:
           color: "#bf13a0"
           groups: [Electrolysis, SMR, Ammonia, Synthetic fuels, Hydrogen power, Fuel cells]
         # Plants with carbon capture (incl. the plant itself), DAC and CO2 storage
-        CCS & DAC:
+        CCS techs & DAC:
           color: "#2f9e94"
           groups: [CHP CC, CC & DAC, CO2 storage]
         Networks:
