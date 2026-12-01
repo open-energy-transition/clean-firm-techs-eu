@@ -218,8 +218,8 @@ catf_model:
       # in every hour; sets the backpressure coefficient c_b = eta_e / max_heat_share - c_v
       max_heat_share: 0.2
       # overnight investment of the heat extraction in EUR/kW_th of heat output,
-      # annualised with the nuclear lifetime and discount rate (no FOM); paid only
-      # on the heat extraction capacity the model builds (optional per reactor)
+      # annualised with the nuclear lifetime and discount rate (no FOM); paid on
+      # max_heat_share of every CHP reactor's thermal capacity
       heat_link_capital_cost: 750
 
 data:

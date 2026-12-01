@@ -13,7 +13,8 @@ def custom_extra_functionality(n, snapshots, snakemake):
     extraction-condensing turbine:
 
     - backpressure (hourly): heat output <= max_heat_share * reactor output;
-    - electricity link capacity = reactor capacity (extendable links).
+    - electricity link capacity = reactor capacity (extendable links);
+    - heat output capacity = max_heat_share * reactor capacity (extendable links).
     """
 
     nuclear_chp = snakemake.params.catf_nuclear_chp
@@ -83,4 +84,16 @@ def custom_extra_functionality(n, snapshots, snakemake):
         n.model.add_constraints(
             p_nom.loc[elec_ext.index] - p_nom.loc[reactor_ext] == 0,
             name="nuclear_chp-elec_reactor_p_nom",
+        )
+
+        # Heat output capacity = n_m * electricity output capacity, so every CHP
+        # reactor carries its heat extraction. n_m is the heat / electricity
+        # output at full steam F: max_heat_share * F / (eta_e * F)
+        heat_ext = heat[elec.p_nom_extendable.values]
+        n_m = max_heat_share / elec_ext.efficiency.values
+        n.model.add_constraints(
+            n_m * elec_ext.efficiency.values * p_nom.loc[elec_ext.index]
+            - heat_ext.efficiency.values * p_nom.loc[heat_ext.index]
+            == 0,
+            name="nuclear_chp-p_nom_ratio",
         )
