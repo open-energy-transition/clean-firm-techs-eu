@@ -79,7 +79,7 @@ catf_model:
             biogenic_credits:
               gas: [biogas to gas, biogas to gas CC]
               oil: [unsustainable bioliquids, biomass to liquid, biomass to liquid CC, electrobiofuels]
-              methanol: [biomass-to-methanol]
+              methanol: [biomass-to-methanol, biomass-to-methanol CC]
             # Consumers whose carbon is emitted by another technology pass
             # their share of the credit on to it
             emitted_by:
@@ -147,7 +147,7 @@ catf_model:
             carriers: [Fischer-Tropsch, Sabatier, methanolisation, electrobiofuels, H2 turbine]
           Biofuels & biogas:
             color: "#e3d37d"
-            carriers: [biomass to liquid, biomass-to-methanol, biogas to gas, unsustainable bioliquids]
+            carriers: [biomass to liquid, biomass-to-methanol, biomass-to-methanol CC, biogas to gas, unsustainable bioliquids]
           Transport:
             color: "#baf238"
             carriers: [BEV charger, V2G, land transport oil]
@@ -322,7 +322,7 @@ catf_model:
           carriers: [Haber-Bosch, ammonia cracker]
         Biofuels & biogas:
           color: "#e3d37d"
-          carriers: [biogas to gas, biomass to liquid, biomass-to-methanol]
+          carriers: [biogas to gas, biomass to liquid, biomass-to-methanol, biomass-to-methanol CC]
         Synthetic fuels:
           color: "#25c49a"
           carriers: [Fischer-Tropsch, Sabatier, methanolisation, electrobiofuels]

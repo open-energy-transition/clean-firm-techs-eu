@@ -83,6 +83,7 @@ sector:
   # Methanol to power
   methanol:
     biomass_to_methanol: true
+    biomass_to_methanol_cc: false
     methanol_to_power:
       ocgt: false
       ccgt: false

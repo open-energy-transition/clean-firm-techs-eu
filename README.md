@@ -60,7 +60,7 @@ Each scenario makes one advanced technology buildable from 2040 and sets its hig
 | `low-nuclear` | New-build nuclear: investment 6490 EUR/kW, financial lifetime 60 years |
 | `high-hydrogen` | Electrolysis and fuel cells: PyPSA 2040 investment and electrolysis efficiency |
 | `low-hydrogen` | Electrolysis and fuel cells: PyPSA 2040 investment -40%, PyPSA 2040 electrolysis efficiency |
-| `high-ccs` | Carbon capture (DAC, SMR, gas and biomass CHPs, biogas, biomass-to-liquid, industry): DAC at PyPSA 2025 investment, other capture PyPSA 2040 investment +25% |
+| `high-ccs` | Carbon capture (DAC, SMR, gas and biomass CHPs, biogas, biomass-to-liquid, biomass-to-methanol, industry): DAC at PyPSA 2025 investment, other capture PyPSA 2040 investment +25% |
 | `low-ccs` | Carbon capture: DAC at PyPSA 2040 investment, other capture PyPSA 2040 investment -20% |
 | `high-iron-air` | Iron-air storage (100 hours): PyPSA 2025 investment (~3160 EUR/kW) |
 | `low-iron-air` | Iron-air storage (100 hours): PyPSA 2040 investment (~1400 EUR/kW) |

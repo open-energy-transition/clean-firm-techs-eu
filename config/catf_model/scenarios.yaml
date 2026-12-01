@@ -217,7 +217,7 @@ low-hydrogen:    # PyPSA 2040 investment -40%, closer to Chinese costs
     cost_overwrites:
       electrolysis:
         investment: 905.2809    # EUR/kW_e, 0.6x PyPSA 2040 (1508.8015)
-        efficiency: 0.6532      # PyPSA 2040 (2050: 0.6994)
+        efficiency: 0.6532      # PyPSA 2040
       fuel cell:
         investment: 761.4078    # EUR/kW_e, 0.6x PyPSA 2040 (1269.013)
 
@@ -232,6 +232,8 @@ high-ccs:   # DAC: PyPSA 2025; other CCS: 1.25x PyPSA 2040
     SMR_cc: true
     biogas_upgrading_cc: true
     biomass_to_liquid_cc: true
+    methanol:
+      biomass_to_methanol_cc: true
     chp:
       fuel_cc: [solid biomass, gas]
   industry:
@@ -249,6 +251,8 @@ high-ccs:   # DAC: PyPSA 2025; other CCS: 1.25x PyPSA 2040
           biogas to gas CC:
             p_nom_max: {2030: 0, 2040: .inf, 2050: .inf}
           biomass to liquid CC:
+            p_nom_max: {2030: 0, 2040: .inf, 2050: .inf}
+          biomass-to-methanol CC:
             p_nom_max: {2030: 0, 2040: .inf, 2050: .inf}
           urban central gas CHP CC:
             p_nom_max: {2030: 0, 2040: .inf, 2050: .inf}
@@ -278,6 +282,8 @@ low-ccs:    # DAC: PyPSA 2040; other CCS: 0.8x PyPSA 2040
     SMR_cc: true
     biogas_upgrading_cc: true
     biomass_to_liquid_cc: true
+    methanol:
+      biomass_to_methanol_cc: true
     chp:
       fuel_cc: [solid biomass, gas]
   industry:
@@ -295,6 +301,8 @@ low-ccs:    # DAC: PyPSA 2040; other CCS: 0.8x PyPSA 2040
           biogas to gas CC:
             p_nom_max: {2030: 0, 2040: .inf, 2050: .inf}
           biomass to liquid CC:
+            p_nom_max: {2030: 0, 2040: .inf, 2050: .inf}
+          biomass-to-methanol CC:
             p_nom_max: {2030: 0, 2040: .inf, 2050: .inf}
           urban central gas CHP CC:
             p_nom_max: {2030: 0, 2040: .inf, 2050: .inf}
