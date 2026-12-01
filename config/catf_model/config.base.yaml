@@ -67,7 +67,6 @@ sector:
   # Firm technologies excluded from baseline
   # Hydrogen to power
   hydrogen_fuel_cell: false
-  hydrogen_underground_storage: false
   electrolysis: false
 
   # Advanced geothermal
@@ -87,6 +86,7 @@ sector:
   # Methanol to power
   methanol:
     biomass_to_methanol: true
+    biomass_to_methanol_cc: false
     methanol_to_power:
       ocgt: false
       ccgt: false
