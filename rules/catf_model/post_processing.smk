@@ -411,7 +411,8 @@ def _nuclear_chp_enabled(overrides):
 CATF_NUCLEAR_CHP_RUNS = [
     r
     for r in CATF_RUNS
-    if _nuclear_chp_enabled(scenarios.get(r, {})) or (
+    if _nuclear_chp_enabled(scenarios.get(r, {}))
+    or (
         _nuclear_chp_enabled(scenarios.get(r, {})) is None
         and _nuclear_chp_enabled(config)
     )

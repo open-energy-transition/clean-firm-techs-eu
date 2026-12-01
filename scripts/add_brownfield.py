@@ -115,13 +115,18 @@ def add_brownfield(
                 ],
             )
 
-        # CATF nuclear CHP: the heat link is much smaller than its electricity
-        # link (about max_heat_share / efficiency), so it is not removed by the
-        # threshold on its own but together with its electricity link below.
-        # Otherwise the constraints in custom_extra_functionality miss the pair.
-        nuclear_chp_heat = c.static.index[
+        # CATF nuclear CHP: only the reactor ("nuclear steam link") is checked
+        # against the threshold. Its electricity and heat links are kept or
+        # removed together with it, since their capacities can differ from the
+        # reactor's by solver tolerance and the heat link is much smaller.
+        # Otherwise turbine links without their reactor would draw steam from
+        # the next horizon's reactor at the same steam bus.
+        nuclear_chp_turbines = c.static.index[
             c.static[f"{attr}_nom_extendable"]
-            & c.static.index.str.contains("steam heat link")
+            & (
+                c.static.index.str.contains("steam electricity link")
+                | c.static.index.str.contains("steam heat link")
+            )
         ]
 
         n_p.remove(
@@ -130,19 +135,19 @@ def add_brownfield(
                 (
                     c.static[f"{attr}_nom_extendable"]
                     & ~c.static.index.isin(chp_heat)
-                    & ~c.static.index.isin(nuclear_chp_heat)
+                    & ~c.static.index.isin(nuclear_chp_turbines)
                 )
                 & (c.static[f"{attr}_nom_opt"] < capacity_threshold)
             ],
         )
 
-        if not nuclear_chp_heat.empty:
-            nuclear_chp_elec = nuclear_chp_heat.str.replace(
-                "steam heat link", "steam electricity link"
-            )
+        if not nuclear_chp_turbines.empty:
+            nuclear_chp_reactor = nuclear_chp_turbines.str.replace(
+                "steam electricity link", "nuclear steam link"
+            ).str.replace("steam heat link", "nuclear steam link")
             n_p.remove(
                 c.name,
-                nuclear_chp_heat[~nuclear_chp_elec.isin(c.static.index)],
+                nuclear_chp_turbines[~nuclear_chp_reactor.isin(c.static.index)],
             )
 
         # copy over assets but fix their capacity

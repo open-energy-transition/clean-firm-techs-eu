@@ -6152,14 +6152,18 @@ def scale_electricity_demand(n: pypsa.Network, factors: dict[str, float]) -> Non
         n.loads_t.p_set[series] *= factor
         logger.info(f"Scaled the '{carrier}' load by {factor}.")
 
-def add_nuclear_chp(n: pypsa.Network, parameters: dict, costs:pd.DataFrame) -> None:
+
+def add_nuclear_chp(n: pypsa.Network, parameters: dict, costs: pd.DataFrame) -> None:
     """
     Add nuclear CHP to the network.
-    
+
     """
 
-    n.add("Carrier", ["nuclear heat", "nuclear electricity", "nuclear steam"], color=["#bf6d02","#f5ca95","#bf7821"])
-
+    n.add(
+        "Carrier",
+        ["nuclear heat", "nuclear electricity", "nuclear steam"],
+        color=["#bf6d02", "#f5ca95", "#bf7821"],
+    )
 
     # Filter buses that have district heating (urban central heat) to connect nuclear CHP
     buses_dh = n.buses.query("carrier == 'urban central heat'").index
@@ -6172,7 +6176,8 @@ def add_nuclear_chp(n: pypsa.Network, parameters: dict, costs:pd.DataFrame) -> N
             "sector.conventional_generation."
         )
 
-    n.add("Bus",
+    n.add(
+        "Bus",
         ac_buses + " Steam bus",
         location=ac_buses,
         carrier="nuclear steam",
@@ -6184,7 +6189,8 @@ def add_nuclear_chp(n: pypsa.Network, parameters: dict, costs:pd.DataFrame) -> N
     # nuclear scenarios (catf_model.cost_overwrites) apply to nuclear CHP as well.
     # Costs are per MW_el in technology-data, hence converted to MW_th with the efficiency.
     eta_nuclear = costs.at["nuclear", "efficiency"]
-    n.add("Link",
+    n.add(
+        "Link",
         ac_buses + " nuclear steam link",
         bus0=spatial.uranium.nodes,
         bus1=ac_buses + " Steam bus",
@@ -6501,11 +6507,7 @@ def main(
         int(year) for year in params.catf_cost_overwrite_years
     }:
         logger.info("Adding nuclear CHP.")
-        add_nuclear_chp(
-            n,
-            params.catf_nuclear_chp["parameters"],
-            costs
-        )
+        add_nuclear_chp(n, params.catf_nuclear_chp["parameters"], costs)
 
     if options["enhanced_geothermal"].get("enable", False):
         logger.info("Adding Enhanced Geothermal Systems (EGS).")
