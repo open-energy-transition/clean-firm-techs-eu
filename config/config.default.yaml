@@ -1055,6 +1055,11 @@ sector:
   solar_rooftop_dc_ac_ratio: 1.075
   solar_rooftop_ac_cost_share: 0.23
   electricity_grid_connection: true
+  electricity_demand_factors:
+    electricity: 1.0
+    industry electricity: 1.0
+    agriculture electricity: 1.0
+    agriculture machinery electric: 1.0
   transmission_efficiency:
     enable:
     - DC

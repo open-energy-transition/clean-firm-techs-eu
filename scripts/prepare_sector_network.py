@@ -1911,17 +1911,26 @@ def insert_gas_distribution_costs(
     n.links.loc[mchp, "capital_cost"] += capital_cost
 
 
-def add_electricity_grid_connection(n: pypsa.Network, costs: pd.DataFrame) -> None:
+def add_electricity_grid_connection(n, costs, cost_factors=None):
     carriers = ["onwind", "solar", "solar-hsat"]
-
-    gens = n.generators.index[n.generators.carrier.isin(carriers)]
-
     name = next(
         c
         for c in ["distribution grid reinforcement", "electricity grid connection"]
         if c in costs.index
     )
-    n.generators.loc[gens, "capital_cost"] += costs.at[name, "capital_cost"]
+
+    # Optional per-carrier factors on the grid connection cost (e.g. CATF solar costs)
+    factors = {
+        c: f for c, f in (cost_factors or {}).get(name, {}).items() if c in carriers
+    }
+    logger.info(
+        f"Grid connection costs `{name}` will be scaled carrier-wise by {factors}."
+    )
+    for carrier in carriers:
+        gens = n.generators.index[n.generators.carrier == carrier]
+        n.generators.loc[gens, "capital_cost"] += costs.at[
+            name, "capital_cost"
+        ] * factors.get(carrier, 1.0)
 
 
 def add_h2_gas_infrastructure(
@@ -7175,6 +7184,24 @@ def add_import_options(
         )
 
 
+def scale_electricity_demand(n: pypsa.Network, factors: dict[str, float]) -> None:
+    """
+    Scales the electricity loads per carrier by a fixed factor in all hours.
+
+    Call after electric heating and industry demand have been subtracted from
+    the "electricity" load. Loads have a static p_set (e.g. industry) or a
+    time series (electricity), so both are scaled.
+    """
+    for carrier, factor in factors.items():
+        if factor == 1.0:
+            continue
+        loads = n.loads.index[n.loads.carrier == carrier]
+        n.loads.loc[loads, "p_set"] *= factor
+        series = loads.intersection(n.loads_t.p_set.columns)
+        n.loads_t.p_set[series] *= factor
+        logger.info(f"Scaled the '{carrier}' load by {factor}.")
+
+
 def main(
     n: pypsa.Network,
     inputs,
@@ -7482,7 +7509,7 @@ def main(
         insert_gas_distribution_costs(n, costs, options=options)
 
     if options["electricity_grid_connection"]:
-        add_electricity_grid_connection(n, costs)
+        add_electricity_grid_connection(n, costs, cost_factors=params.cost_factors)
 
     for k, v in options["transmission_efficiency"].items():
         if k in options["transmission_efficiency"]["enable"]:
@@ -7497,4 +7524,16 @@ def main(
         )
         n.remove("Line", idx)
 
+<<<<<<< HEAD
+=======
+    first_year_myopic = (
+        foresight in ["myopic", "perfect"] and params.horizons[0] == current_horizon
+    )
+    if options["cluster_heat_buses"] and not first_year_myopic:
+        cluster_heat_buses(n)
+
+    # After electric heating and industry demand have been subtracted
+    scale_electricity_demand(n, options["electricity_demand_factors"])
+
+>>>>>>> main
     logger.info("Completed sector components")

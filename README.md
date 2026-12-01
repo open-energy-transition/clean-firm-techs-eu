@@ -1,93 +1,143 @@
-<!--
-SPDX-FileCopyrightText: Contributors to PyPSA-Eur <https://github.com/pypsa/pypsa-eur>
-SPDX-License-Identifier: CC-BY-4.0
--->
+<!-- SPDX-FileCopyrightText: Contributors to clean-techs-firm-eu <https://github.com/open-energy-transition/clean-firm-techs-eu/> -->
+<!-- SPDX-FileCopyrightText: Open Energy Transition gGmbH -->
+<!-- SPDX-License-Identifier: CC-BY-4.0 -->
 
-[![GitHub release (latest by date including pre-releases)](https://img.shields.io/github/v/release/pypsa/pypsa-eur?include_prereleases)](https://github.com/PyPSA/pypsa-eur/releases)
-[![Documentation](https://readthedocs.org/projects/pypsa-eur/badge/?version=latest)](https://pypsa-eur.readthedocs.io/en/latest/?badge=latest)
-[![Test workflows](https://github.com/pypsa/pypsa-eur/actions/workflows/test.yaml/badge.svg)](https://github.com/pypsa/pypsa-eur/actions/workflows/test.yaml)
-![Size](https://img.shields.io/github/repo-size/pypsa/pypsa-eur)
-[![Zenodo PyPSA-Eur](https://zenodo.org/badge/DOI/10.5281/zenodo.3520874.svg)](https://doi.org/10.5281/zenodo.3520874)
-[![Zenodo PyPSA-Eur-Sec](https://zenodo.org/badge/DOI/10.5281/zenodo.3938042.svg)](https://doi.org/10.5281/zenodo.3938042)
-[![Snakemake](https://img.shields.io/badge/snakemake-≥9-brightgreen.svg?style=flat)](https://snakemake.readthedocs.io)
-[![Discord](https://img.shields.io/discord/911692131440148490?logo=discord)](https://discord.gg/AnuJBk23FU)
-[![REUSE status](https://api.reuse.software/badge/github.com/pypsa/pypsa-eur)](https://api.reuse.software/info/github.com/pypsa/pypsa-eur)
+The clean-firm-tech-eu repository is a reproducible modelling study that assesses the value of advanced clean firm technologies in Europe considering a decarbonisation pathway. It has been developed on top of the PyPSA-Eur workflow. 
 
-# PyPSA-Eur: A Sector-Coupled Open Optimisation Model of the European Energy System
+# Instructions to run the model
 
-PyPSA-Eur is an open model dataset of the European energy system at the
-transmission network level that covers the full ENTSO-E area and all energy sectors, including transport, heating, biomass, industry, and agriculture.
-Besides the power grid, pipeline networks for gas, hydrogen, carbon dioxide, and liquid fuels are included.
-The model is suitable both for planning studies and operational studies.
-The model is built from open data using a Snakemake workflow and fully open source.
-It is designed to be imported into the open-source energy system modelling framework [PyPSA](https://pypsa.org).
+## Configuration files
 
-> [!NOTE]
-> PyPSA-Eur has many contributors, with the maintenance currently led by the [Department of Digital Transformation in
-> Energy Systems](https://tu.berlin/en/ensys) at the [Technical University of
-> Berlin](https://www.tu.berlin).
-> Previous versions were developed at the [Karlsruhe
-> Institute of Technology](http://www.kit.edu/english/index.php) funded by the
-> [Helmholtz Association](https://www.helmholtz.de/en/).
+The CATF model is built from stacked config files in `config/catf_model/`. Files listed later override earlier ones.
+
+| File | Purpose |
+|---|---|
+| `config.base.yaml` | Base CATF assumptions (clustering, costs, solver settings, cost sensitivity groups) and the shared run settings (`run.prefix: catf`, scenario file). Always first. |
+| `scenarios.yaml` | All scenarios: the initial scenarios (`baseline`, `high-need`, `low-need`) and the individual sensitivities. |
+| `config.initial.yaml` | Initial scenario set: picks `baseline`, `high-need` and `low-need` with `run.name`. |
+| `config.sensitivity.yaml` | Sensitivity scenario set: picks `baseline` and the individual sensitivities with `run.name`. |
+| `config.advanced.yaml` | Advanced-technology scenario set: picks `baseline` and the advanced-technology scenarios with `run.name`. |
+| `config.test.yaml` | Optional overlay for quick tests: one week of snapshots, 28 time segments, `run.prefix: test`. |
+
+All scenario sets share one prefix (`catf`) and one scenario file. A run that is in several sets, such as `baseline`, is solved only once and reused. The set overlays only choose the runs (`run.name`) and the folder of the comparison plots (`catf_model.post_processing.comparison`). Settings that change a run belong in `scenarios.yaml`, not in an overlay; otherwise the run would be rebuilt.
+
+### Initial scenarios
+
+- **baseline**: default PyPSA-Eur demand response; baseline costs.
+- **high-need**: investment costs of established technologies (solar, wind, batteries, gas plants) and the gas price +33%; household, services and rail electricity load +10%; EV demand response reduced to 25% of BEVs.
+- **low-need**: costs and gas price -25%; electricity load -10%; residential heat demand response on.
+
+Biomass plants keep baseline costs in the initial scenarios.
+
+### Sensitivity scenarios
+
+Each scenario changes one assumption and keeps everything else at the baseline. Cost sensitivities are +33% (`high-*`) or -25% (`low-*`).
+
+| Scenarios | What changes |
+|---|---|
+| `high-solar` / `low-solar` | Solar PV investment costs (utility, tracking, rooftop) and solar's share of the grid connection cost |
+| `high-wind` / `low-wind` | Onshore and offshore wind (turbines, substations, grid connections) |
+| `high-battery` / `low-battery` | Li-ion battery storage and inverters |
+| `high-gas` / `low-gas` | Gas plant investment costs (OCGT, CCGT, central gas CHP) |
+| `high-gas-fuel` / `low-gas-fuel` | Gas fuel price |
+| `high-biomass` / `low-biomass` | Solid biomass CHP investment costs |
+| `high-need-dsm` / `low-need-dsm` | EV demand response at 25% of BEVs / residential heat demand response on |
+| `high-demand` / `low-demand` | Household, services and rail electricity load +10% / -10% |
+| `transmission-optimal-expansion` | Cost-optimal transmission expansion (`transmission_limit: copt`) instead of today's grid volume (`v1.0`) |
+| `transmission-volume-1.25` | Transmission volume up to 25% above the previous planning horizon's grid (transmission_limit: v1.25), i.e. at most 1.25× / 1.56× / 1.95× today's grid in 2030 / 2040 / 2050 |
+
+The sensitivity set also plots the transmission expansion of these two runs compared to `baseline`, as bars and as maps (`transmission_expansion.png`, `transmission_expansion_map.png` in the comparison plots folder). The compared runs are set in `catf_model.post_processing.transmission` (`config.catf.default.yaml`).
+
+The technologies in each cost group are listed under `catf_model.cost_sensitivity_groups` in `config.base.yaml`. Each scenario, including High Need and Low Need, sets its factors per group in `catf_model.cost_sensitivity`; groups not set keep factor 1.0. Rule `build_cost_sensitivity` (`rules/catf_model/cost_sensitivity.smk`) then builds a cost file for every run at `resources/catf/<scenario>/custom_costs.csv`, on top of the baseline cost factors (`catf_model.cost_factors`, e.g. solar +30%).
+
+### Advanced-technology scenarios
+
+Each scenario makes one advanced technology buildable from 2040 and sets its high or low cost case, following the stakeholder cost assumptions. The technology is enabled in the scenario (e.g. `sector: conventional_generation` for nuclear), and its potential is set to zero in 2030 with `adjustments` per planning horizon. Costs are given as absolute values per technology and parameter in `catf_model.cost_overwrites`, in the units of the technology-data cost files, and apply in the cost years of `catf_model.cost_overwrite_years` (2040 and 2050, with equal costs). How a value is derived (e.g. `1.25x PyPSA 2040`) is noted in a comment next to it.
+
+| Scenario | What changes (from 2040) |
+|---|---|
+| `high-nuclear` | New-build nuclear: investment 8880 EUR/kW, financial lifetime 40 years |
+| `low-nuclear` | New-build nuclear: investment 6490 EUR/kW, financial lifetime 60 years |
+
+New-build nuclear is not available in the baseline; the PyPSA default cost is 10806 EUR/kW with a 40-year lifetime. Planned plants (e.g. Hinkley Point C) are not new build: in all runs they are added as separate fixed links (`<bus> <carrier> planned-<horizon>`) with the default costs and their own decommissioning date. In all runs, existing and planned nuclear plants run for 80 years from commissioning (`catf_model: nuclear: lifetime_extension`), even where their decommissioning date is earlier; plants already closed before 2024 stay closed. In all runs, existing and new-build nuclear are links from the uranium bus, which is supplied at the uranium fuel cost.
 
 
-Among many other things, the dataset consists of:
+## Running with pixi tasks
 
-- A power grid model based on [OpenStreetMap](https://zenodo.org/records/18619025) for voltage levels above 220kV (optional above 60kV).
-- The open power plant database
-  [powerplantmatching](https://github.com/PyPSA/powerplantmatching).
-- Electrical demand time series from the [ENTSO-E Transparency Platform](https://transparency.entsoe.eu/).
-- Renewable time series based on ERA5 and SARAH-3, assembled using [atlite](https://github.com/PyPSA/atlite).
-- Geographical potentials for wind and solar generators based land eligibility analysis in [atlite](https://github.com/PyPSA/atlite).
-- Energy balances compiled from Eurostat and JRC-IDEES datasets.
+The tasks are defined in `pixi.toml` under `[feature.catf-model.tasks]` and run in the `catf-model` environment. Each one takes an optional scenario set, `initial` (default) or `sensitivity`. This picks `config/catf_model/config.<set>.yaml`.
 
-The high-voltage grid and the power plant fleet are shown in this map of the unclustered model (as of 1 January 2026):
+| Task | What it does |
+|---|---|
+| `catf-solve [set]` | Solves all scenarios of the set (`solve_networks`). |
+| `catf-postprocess [set]` | Runs CATF post-processing (`catf_post_processing`) on the solved scenarios. |
+| `catf-test [set]` | Solves and post-processes the set with the `config.test.yaml` overlay (one week, 28 segments; outputs under `results/test/`). |
 
-![PyPSA-Eur Unclustered](doc/img/base.png)
+Run the test version first to check the workflow end to end:
 
+```bash
+pixi run -e catf-model catf-test
+```
 
-For computational reasons the model is usually clustered down
-to 50-250 nodes. The image below shows the electricity network and power plants clustered to NUTS2 regions:
+```bash
+pixi run -e catf-model catf-test sensitivity
+```
 
-![network diagram](doc/img/elec.png)
+Initial scenarios, then post-processing:
 
-This diagram gives an overview of the sectors and the links between
-them within each model region:
+```bash
+pixi run -e catf-model catf-solve
+```
 
-![sector diagram](doc/img/multisector_figure.png)
+```bash
+pixi run -e catf-model catf-postprocess
+```
 
+Sensitivity scenarios, then post-processing:
 
+```bash
+pixi run -e catf-model catf-solve sensitivity
+```
 
-# Warnings
+```bash
+pixi run -e catf-model catf-postprocess sensitivity
+```
 
-PyPSA-Eur is under active development and has several
-[limitations](https://pypsa-eur.readthedocs.io/en/latest/limitations/) which
-you should understand before using the model. The github repository
-[issues](https://github.com/PyPSA/pypsa-eur/issues) collect known topics we are
-working on (please feel free to help or make suggestions). The
-[documentation](https://pypsa-eur.readthedocs.io/) remains somewhat patchy. You
-can find showcases of the model's capabilities in the Joule paper [The potential
-role of a hydrogen network in
-Europe](https://doi.org/10.1016/j.joule.2023.06.016), another [paper in Joule
-with a description of the industry
-sector](https://doi.org/10.1016/j.joule.2022.04.016), or in [a 2021 presentation
-at EMP-E](https://nworbmot.org/energy/brown-empe.pdf). We do not recommend to
-use the full resolution network model for simulations. At high granularity the
-assignment of loads and generators to the nearest network node may not be a
-correct assumption, depending on the topology of the underlying distribution
-grid, and local grid bottlenecks may cause unrealistic load-shedding or
-generator curtailment. We recommend to cluster the network to a couple of
-hundred nodes to remove these local inconsistencies. See the discussion in
-Section 3.4 "Model validation" of the paper.
+Extra Snakemake flags go after `--`. Without it, pixi stops with "received more arguments than expected". For example, a dry run that lists the jobs without running them:
 
-# Contributing and Support
-We strongly welcome anyone interested in contributing to this project. If you have any ideas, suggestions or encounter problems, feel invited to file issues or make pull requests on GitHub.
--   To **discuss** with other PyPSA users, organise projects, share news, and get in touch with the community you can use the [Discord server](https://discord.gg/AnuJBk23FU).
--   For **bugs and feature requests**, please use the [PyPSA-Eur Github Issues page](https://github.com/PyPSA/pypsa-eur/issues).
+```bash
+pixi run -e catf-model catf-solve sensitivity -- -n
+```
 
-# Licence
+Outputs are written under `resources/<prefix>/` and `results/<prefix>/`, with `<prefix>` being `catf` or `test`. Each scenario gets its own subfolder. The plots comparing the runs of a set are written to `results/<prefix>/comparison_plots/<set>/`, e.g. `results/catf/comparison_plots/initial/`.
 
-The code in PyPSA-Eur is released as free software under the
-[MIT License](https://opensource.org/licenses/MIT), see [`doc/licenses.md`](doc/licenses.md).
-However, different licenses and terms of use may apply to the various
-input data, see [`doc/data_sources.md`](doc/data_sources.md).
+Run the sets one after the other, not at the same time: both include `baseline`, and two Snakemake processes must not build the same files. A set started after another reuses the runs that are already solved.
+
+### Comparing other runs
+
+To compare another selection of runs, add an overlay like `config.initial.yaml` with its own `run.name` and `catf_model.post_processing.comparison`. Runs already solved under the prefix are reused.
+
+## Running on a SLURM cluster
+
+Locally, the pixi tasks run every job on the current machine (`-call` uses all cores). On a SLURM cluster, the `profiles/catf_slurm` profile submits each Snakemake job as its own `sbatch` job instead. The solves for each scenario and planning horizon do not depend on each other, so they run in parallel. With 16 sensitivity scenarios this makes the biggest difference. Scenario-independent steps (clustering, renewable availability, etc.) are shared between scenarios and run only once (`run.shared_resources.policy: base`).
+
+### Starting a run
+
+Run Snakemake from a login node inside `tmux` or `screen`. It has to stay alive for the whole run to submit and track jobs.
+
+```bash
+tmux new -s catf
+```
+
+Add `--profile profiles/catf_slurm` after `--` to any pixi task:
+
+```bash
+pixi run -e catf-model catf-test -- --profile profiles/catf_slurm
+```
+
+```bash
+pixi run -e catf-model catf-solve -- --profile profiles/catf_slurm
+```
+
+```bash
+pixi run -e catf-model catf-solve sensitivity -- --profile profiles/catf_slurm
+```
