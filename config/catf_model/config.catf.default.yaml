@@ -452,7 +452,12 @@ catf_model:
           groups: [Heat pumps, Resistive heaters, Gas boilers, Oil boilers, Solar thermal]
         Storage:
           color: "#ace37f"
-          groups: [Battery, Iron-air, Thermal storage, Hydrogen storage, Ammonia storage]
+          groups: [Battery, Thermal storage, Hydrogen storage, Ammonia storage]
+        # Advanced long-duration storage, apart from the other storage to show its
+        # contribution in the iron-air scenarios
+        Iron-air:
+          color: "#8e7c6a"
+          groups: [Iron-air]
         Hydrogen & e-fuels:
           color: "#bf13a0"
           groups: [Electrolysis, SMR, Ammonia, Synthetic fuels, Hydrogen power, Fuel cells]
