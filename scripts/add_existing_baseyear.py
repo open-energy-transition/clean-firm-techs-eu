@@ -126,6 +126,9 @@ def add_existing_renewables(
         for country, group in carrier_gens.groupby(
             carrier_gens.bus.map(n.buses.country)
         ):
+            # e.g. no onshore wind for AL in IRENASTAT of powerplantmatching 0.9.1
+            if country not in df.index:
+                continue
             fraction = group.p_nom_max / group.p_nom_max.sum()
             res_capacities.append(cartesian(df.loc[country], fraction))
         res_capacities = pd.concat(res_capacities, axis=1).T
