@@ -1,0 +1,46 @@
+# SPDX-FileCopyrightText: clean-firm-techs-eu contributors
+#
+# SPDX-License-Identifier: CC0-1.0
+
+executor: cluster-generic
+cluster-generic-submit-cmd: >-
+  mkdir -p logs/slurm && sbatch
+  --cpus-per-task={threads}
+  --ntasks-per-node=1
+  --mem={resources.mem_mb}
+  --time={resources.runtime}
+  --job-name="smk-{rule}-{wildcards}"
+  --output=logs/slurm/%x-%j.out
+  --partition=$(if [ {resources.mem_mb} -gt 3000 ] && [ "{resources.partition}" = "small" ]; then echo high-mem; elif [ {resources.runtime} -gt 3000 ]; then echo big; else echo {resources.partition}; fi)
+  --exclude=$(if [ "{rule}" = "solve_network" ]; then python profiles/catf_slurm/exclude.py; fi)
+cluster-generic-cancel-cmd: scancel
+default-resources:
+  mem_mb: 3000
+  disk_mb: 4000
+  runtime: 2h
+  partition: small
+  tmpdir: "'/scratch/local'"
+set-resources:
+  # rule default (2000 MB) is too low under SLURM's hard memory limit -> OOM kill
+  build_biomass_potentials:
+    mem_mb: 5000
+  build_transmission_projects:
+    mem_mb: 10000
+  add_transmission_projects_and_dlr:
+    mem_mb: 10000
+  build_renewable_profiles:
+    mem_mb: 10000
+  build_solar_thermal_profiles:
+    mem_mb: 15000
+  build_tranformation_output_coke:
+    mem_mb: 8000
+  cluster_electricity_demand:
+    mem_mb: 5000
+restart-times: 0
+max-jobs-per-timespan: "1/3s"
+max-status-checks-per-second: 1
+local-cores: 1
+latency-wait: 60
+jobs: 999
+keep-going: true
+rerun-incomplete: true

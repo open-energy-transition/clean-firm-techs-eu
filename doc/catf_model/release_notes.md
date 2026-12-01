@@ -1,0 +1,54 @@
+<!-- SPDX-FileCopyrightText: Contributors to clean-techs-firm-eu <https://github.com/open-energy-transition/clean-firm-techs-eu/> -->
+<!-- SPDX-FileCopyrightText: Open Energy Transition gGmbH -->
+<!-- SPDX-License-Identifier: CC-BY-4.0 -->
+
+# Release Notes
+
+<!-- Upcoming Release -->
+<!-- ================= -->
+
+* Show new-build nuclear ("Advanced nuclear") apart from existing and planned nuclear in the capacity, generation, cost, energy balance and dispatch plots. New-build links of the carriers in `catf_model: post_processing: advanced_carriers` are exported as `advanced <carrier>`; the uranium supply is shown as its own group ([#73](https://github.com/open-energy-transition/clean-firm-techs-eu/pull/73)).
+
+* Add option `catf_model: cost_overwrites` to set absolute cost values per technology and parameter in 2040 and 2050, and the advanced-technology scenarios `high-nuclear` and `low-nuclear` with new-build nuclear from 2040. Existing and planned nuclear plants run for 80 years from commissioning in all runs (`catf_model: nuclear: lifetime_extension`). Planned power plants are added as separate fixed links (`<bus> <carrier> planned-<horizon>`) with the costs without overwrites, instead of setting the minimum capacity of the extendable links; the last power grouping year is 2025, so that this applies to all plants commissioned after 2025 ([#63](https://github.com/open-energy-transition/clean-firm-techs-eu/pull/63)).
+
+* Increase resource allocation for rules `build_transmission_projects`, `add_transmission_projects_and_dlr`, `build_renewable_profiles`, `build_solar_thermal_profiles`, `build_tranformation_output_coke` and `cluster_electricity_demand` ([#68](https://github.com/open-energy-transition/clean-firm-techs-eu/pull/68)).
+
+* Add plots comparing the system costs, Capex, Opex and CO2 emissions of the low and high runs of a scenario set with the baseline per planning horizon ([#61](https://github.com/open-energy-transition/clean-firm-techs-eu/pull/61)).
+
+* Add plots of the electricity dispatch per technology group in representative weeks ([#62](https://github.com/open-energy-transition/clean-firm-techs-eu/pull/62)).
+
+* Use technology-data v0.16.0 (`data: costs` in `config.base.yaml`), which corrects the nuclear fuel price to 2.80 instead of 7.45 EUR/MWh_th, as the efficiency was applied twice (technology-data PR #291) ([#66](https://github.com/open-energy-transition/clean-firm-techs-eu/pull/66)).
+
+* Add sensitivity for transmission expansion scenarios ([#64](https://github.com/open-energy-transition/clean-firm-techs-eu/pull/64)).
+
+* Replace existing nuclear, hard coal and lignite power plants from powerplantmatching by the custom plant list `data/catf_model/custom_powerplants.csv` (set with `electricity: custom_powerplants_fn`) with plant-specific decommissioning dates, add planned plants in the horizon they come online (`catf_model: add_planned_capacities`) and set nuclear availability by country (`catf_model: nuclear`). Existing nuclear is now modelled only as links from the uranium bus instead of also as generators, and uranium is supplied at its fuel cost. Data sources are listed in `doc/catf_model/data_sources.md` ([#49](https://github.com/open-energy-transition/clean-firm-techs-eu/pull/49)).
+
+* Show biogenic fuels (e.g. biogas) as lower emissions of their consumers instead of negative emissions in the CO2 balance plot and in `csvs/co2_emissions/by_technology.csv` ([#53](https://github.com/open-energy-transition/clean-firm-techs-eu/pull/53)).
+
+* Run all scenario sets under one prefix (`catf`) and one `scenarios.yaml`, so shared runs (e.g. `baseline`) are solved once; base cost factors and cost sensitivities are now applied as separate stages ([#56](https://github.com/open-energy-transition/clean-firm-techs-eu/pull/56)).
+
+* Increase `build_biomass_potentials` memory in the slurm profile to avoid out-of-memory failures ([#58](https://github.com/open-energy-transition/clean-firm-techs-eu/pull/58)).
+
+* Add slurm profiles for parallelising the scenario runs ([#52](https://github.com/open-energy-transition/clean-firm-techs-eu/pull/52)).
+
+* Add a scenario for running the model with sensitivities as individual level ([#35](https://github.com/open-energy-transition/clean-firm-techs-eu/pull/35/changes)).
+
+* Add a test config file ([#45](https://github.com/open-energy-transition/clean-firm-techs-eu/pull/45))
+
+* Add a fix for handling non-availability of stores with `co2` bus_carrier in the energy balance ([#47](https://github.com/open-energy-transition/clean-firm-techs-eu/pull/47)).
+
+* Add option `sector: electricity_demand_factors` to scale the electricity loads per carrier (households, services and rail; industry; agriculture) in all hours; High Need and Low Need scenarios increase and decrease the households, services and rail load by 10%, while industry and agriculture stay at 1.0 ([#39](https://github.com/open-energy-transition/clean-firm-techs-eu/pull/39))
+
+* Add export of annual energy balances per technology and bus carrier, a developer plot per run and planning horizon, and report plots comparing scenarios for electricity, heat, hydrogen and CO2 ([#29](https://github.com/open-energy-transition/clean-firm-techs-eu/pull/29)).
+
+* Add export of costs, capacities, generation and demand per run, and plots comparing scenarios: capacity and generation per carrier (electricity, heat, hydrogen, fuels and storage) and final demand by sector ([#28](https://github.com/open-energy-transition/clean-firm-techs-eu/pull/28)).
+
+* Adjust demand response in initial scenarios: High Need scenario limits EV demand response to 25% of BEVs, Low Need scenario enables residential heat demand response ([#33](https://github.com/open-energy-transition/clean-firm-techs-eu/pull/33)).
+
+* Update investment costs for solar related technologies by +30% ([#26](https://github.com/open-energy-transition/clean-firm-techs-eu/pull/26)).
+
+* Add initial scenarios (baseline, High Need, and Low Need) scaling investment costs of solar, wind, batteries and gas plants, and the gas fuel price ([#24](https://github.com/open-energy-transition/clean-firm-techs-eu/pull/24)).
+
+* Add scripts to export carrier-specific marginal prices and co2 emissions ([#23](https://github.com/open-energy-transition/clean-firm-techs-eu/pull/23))
+
+* Add config file for baseline scenario that includes a sector-coupled model with the following sectors `electricity`, `transport`, `biomass`, `heat`, `industry`, and `agriculture` ([#22](https://github.com/open-energy-transition/clean-firm-techs-eu/pull/22)). 

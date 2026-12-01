@@ -227,6 +227,19 @@ def get_compose_inputs(w):
         else:
             raise ValueError(f"Invalid foresight type: {foresight}")
 
+    # CATF: planned power plants keep the costs without the cost overwrites of
+    # the scenario (rule process_cost_data_planned)
+    catf = cfg.get("catf_model") or {}
+    if catf.get("add_planned_capacities"):
+        inputs["catf_tech_costs_planned"] = (
+            resources("costs_{horizon}_processed_planned.csv")
+            if catf.get("cost_overwrites")
+            else inputs["tech_costs"]
+        )
+    # CATF: nuclear plants with extended lifetime (rule extend_nuclear_lifetime)
+    if (catf.get("nuclear") or {}).get("lifetime_extension") and inputs["powerplants"]:
+        inputs["powerplants"] = resources("powerplants_nuclear_lifetime.csv")
+
     # imported by compose_network.py; listed so code changes trigger reruns
     inputs["code_dependencies"] = [
         "scripts/add_electricity.py",
@@ -278,5 +291,12 @@ rule compose_network:
         adjustments=config_provider("adjustments"),
         nice_names=config_provider("plotting", "nice_names"),
         tech_colors=config_provider("plotting", "tech_colors"),
+        # CATF: base cost factors combined with the run's cost sensitivity. Defined
+        # in rules/catf_model/cost_sensitivity.smk, included later, hence the lambda
+        cost_factors=lambda w: cost_factors_with_sensitivity(w),
+        catf_add_planned=config_provider(
+            "catf_model", "add_planned_capacities", default=False
+        ),
+        catf_nuclear=config_provider("catf_model", "nuclear", default={}),
     script:
         scripts("compose_network.py")
