@@ -68,8 +68,7 @@ rule export_co2_emissions:
             horizon=config["planning_horizons"],
             allow_missing=True,
         ),
-        eurostat=resources("eurostat_energy_balances.csv"),
-        co2=rules.retrieve_ghg_emissions.output["csv"],
+        co2_totals=resources("co2_totals.csv"),
     output:
         summary=RESULTS + "csvs/co2_emissions/summary.csv",
         by_technology=RESULTS + "csvs/co2_emissions/by_technology.csv",

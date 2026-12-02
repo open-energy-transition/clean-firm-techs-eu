@@ -79,7 +79,7 @@ catf_model:
             biogenic_credits:
               gas: [biogas to gas, biogas to gas CC]
               oil: [unsustainable bioliquids, biomass to liquid, biomass to liquid CC, electrobiofuels]
-              methanol: [biomass-to-methanol]
+              methanol: [biomass-to-methanol, biomass-to-methanol CC]
             # Consumers whose carbon is emitted by another technology pass
             # their share of the credit on to it
             emitted_by:
@@ -114,9 +114,18 @@ catf_model:
           Gas CHP:
             color: "#8d5e56"
             carriers: [urban central gas CHP]
+          CHP CC:   # advanced: gas and biomass CHPs with carbon capture
+            color: "#86c5bd"
+            carriers: [urban central gas CHP CC, urban central solid biomass CHP CC]
+          Gas power CC:   # advanced: carbon capture
+            color: "#5b8c7d"
+            carriers: [CCGT CC]
           Biomass CHP:
             color: "#baa741"
             carriers: [urban central solid biomass CHP]
+          Fuel cells:   # advanced: hydrogen
+            color: "#c43fa8"
+            carriers: [H2 Fuel Cell]
           Coal & lignite:
             color: "#545454"
             carriers: [coal, lignite]
@@ -138,9 +147,15 @@ catf_model:
           Oil boilers:
             color: "#adadad"
             carriers: [rural oil boiler, urban decentral oil boiler]
+          Electrolysis:   # advanced: hydrogen
+            color: "#ff29d9"
+            carriers: [H2 Electrolysis]
           SMR:
             color: "#870c71"
             carriers: [SMR]
+          SMR CC:   # advanced: carbon capture
+            color: "#b86aa6"
+            carriers: [SMR CC]
           Ammonia:
             color: "#076987"
             carriers: [Haber-Bosch, ammonia cracker]
@@ -150,6 +165,15 @@ catf_model:
           Biofuels & biogas:
             color: "#e3d37d"
             carriers: [biomass to liquid, biomass-to-methanol, biogas to gas, unsustainable bioliquids]
+          Biofuels & biogas CC:   # advanced: carbon capture
+            color: "#a8983c"
+            carriers: [biogas to gas CC, biomass to liquid CC, biomass-to-methanol CC]
+          # Advanced: carbon capture without an energy output, only consumes
+          # electricity and heat. Apart from CHP CC, as groups are summed before
+          # plotting and CHP CC supplies electricity and heat
+          DAC & industry CC:
+            color: "#2f9e94"
+            carriers: [DAC, gas for industry CC, solid biomass for industry CC, process emissions CC]
           Transport:
             color: "#baf238"
             carriers: [BEV charger, V2G, land transport oil]
@@ -188,6 +212,9 @@ catf_model:
         Pumped hydro:
           color: "#51dbcc"
           carriers: [PHS]
+        Iron-air:   # advanced: long-duration storage
+          color: "#8e7c6a"
+          carriers: [iron-air]
         # Transmission losses and pipeline compression
         Storage & grid losses:
           carriers: [AC, DC, gas pipeline, gas pipeline new, H2 pipeline]
@@ -200,13 +227,18 @@ catf_model:
       - Coal & lignite
       - Biomass CHP
       - Gas CHP
+      - CHP CC
       - Hydro
       - Wind
       - Solar
       - Gas power
+      - Gas power CC
+      - Fuel cells
       - Oil
       - Storage & grid losses
       - Electricity demand
+      - Electrolysis
+      - DAC & industry CC
       - Ammonia
       - Synthetic fuels
       - Heat pumps
@@ -214,6 +246,7 @@ catf_model:
       - Transport
       - Battery
       - Pumped hydro
+      - Iron-air
 
     statistics:
       # Panels of the capacity and generation plots. A technology is counted in a
@@ -245,6 +278,7 @@ catf_model:
       - H2 Store
       - ammonia store
       - PHS
+      - iron-air
 
       # Technology groups of the capacity, generation and cost plots, stacked in
       # this order. Groups with "panels" only apply in these panels. Technologies
@@ -276,18 +310,30 @@ catf_model:
         Battery:
           color: "#ace37f"
           carriers: [battery discharger, home battery discharger, battery, home battery, battery charger, home battery charger]
+        Iron-air:   # advanced: long-duration storage
+          color: "#8e7c6a"
+          carriers: [iron-air]
         Gas power:
           color: "#a85522"
           carriers: [CCGT, OCGT]
         Gas CHP:
           color: "#8d5e56"
           carriers: [urban central gas CHP]
+        CHP CC:   # advanced: gas and biomass CHPs with carbon capture
+          color: "#86c5bd"
+          carriers: [urban central gas CHP CC, urban central solid biomass CHP CC]
+        Gas power CC:   # advanced: carbon capture
+          color: "#5b8c7d"
+          carriers: [CCGT CC]
         Biomass CHP:
           color: "#baa741"
           carriers: [urban central solid biomass CHP]
         Hydrogen power:
           color: "#991f83"
-          carriers: [H2 turbine, H2 Fuel Cell]
+          carriers: [H2 turbine]
+        Fuel cells:   # advanced: hydrogen
+          color: "#c43fa8"
+          carriers: [H2 Fuel Cell]
         Coal & lignite:
           color: "#545454"
           carriers: [coal, lignite]
@@ -320,13 +366,19 @@ catf_model:
           carriers: [H2 Electrolysis]
         SMR:
           color: "#870c71"
-          carriers: [SMR, SMR CC]
+          carriers: [SMR]
+        SMR CC:   # advanced: carbon capture
+          color: "#b86aa6"
+          carriers: [SMR CC]
         Ammonia:
           color: "#076987"
           carriers: [Haber-Bosch, ammonia cracker]
         Biofuels & biogas:
           color: "#e3d37d"
           carriers: [biogas to gas, biomass to liquid, biomass-to-methanol]
+        Biofuels & biogas CC:   # advanced: carbon capture
+          color: "#a8983c"
+          carriers: [biogas to gas CC, biomass to liquid CC, biomass-to-methanol CC]
         Synthetic fuels:
           color: "#25c49a"
           carriers: [Fischer-Tropsch, Sabatier, methanolisation, electrobiofuels]
@@ -340,6 +392,13 @@ catf_model:
         Networks:
           color: "#6c9459"
           carriers: [AC, DC, electricity distribution grid, gas pipeline, gas pipeline new, H2 pipeline, H2 pipeline retrofitted, CO2 pipeline]
+        # Advanced carbon capture without an energy output
+        DAC & industry CC:
+          color: "#2f9e94"
+          carriers: [DAC, gas for industry CC, solid biomass for industry CC, process emissions CC]
+        CO2 storage:   # CO2 buffer store and sequestration
+          color: "#5f8f8a"
+          carriers: [co2 stored, co2 sequestered]
         # Fuel purchases. Coal and lignite are in "Coal & lignite", as their supply has the same carrier as the plants
         Natural gas supply:   # incl. the gas storage (Store gas), which has the same carrier
           color: "#5b7c99"
@@ -405,9 +464,18 @@ catf_model:
         Storage:
           color: "#ace37f"
           groups: [Battery, Thermal storage, Hydrogen storage, Ammonia storage]
+        # Advanced long-duration storage, apart from the other storage to show its
+        # contribution in the iron-air scenarios
+        Iron-air:
+          color: "#8e7c6a"
+          groups: [Iron-air]
         Hydrogen & e-fuels:
           color: "#bf13a0"
-          groups: [Electrolysis, SMR, Ammonia, Synthetic fuels, Hydrogen power]
+          groups: [Electrolysis, SMR, Ammonia, Synthetic fuels, Hydrogen power, Fuel cells]
+        # Plants with carbon capture (incl. the plant itself), DAC and CO2 storage
+        CCS & DAC:
+          color: "#2f9e94"
+          groups: [CHP CC, Gas power CC, SMR CC, Biofuels & biogas CC, DAC & industry CC, CO2 storage]
         Networks:
           color: "#9467bd"
           groups: [Networks]

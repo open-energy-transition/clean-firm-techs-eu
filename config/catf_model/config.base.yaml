@@ -64,7 +64,6 @@ sector:
   # Firm technologies excluded from baseline
   # Hydrogen to power
   hydrogen_fuel_cell: false
-  hydrogen_underground_storage: false
   electrolysis: false
 
   # Advanced geothermal
@@ -75,6 +74,7 @@ sector:
   dac: false
   SMR_cc: false
   coal_cc: false
+  ccgt_cc: false
   allam_cycle_gas: false
   biomass_to_liquid_cc: false
   biogas_upgrading_cc: false
@@ -84,6 +84,7 @@ sector:
   # Methanol to power
   methanol:
     biomass_to_methanol: true
+    biomass_to_methanol_cc: false
     methanol_to_power:
       ocgt: false
       ccgt: false
@@ -110,17 +111,6 @@ electricity:
     # Long-duration electricity storage (iron-air, vanadium, compressed air) excluded
     StorageUnit: []
   transmission_limit: v1.0
-
-# Without nuclear: it is modelled as links in the sector model
-pypsa_eur:
-  Generator:
-  - onwind
-  - offwind-ac
-  - offwind-dc
-  - offwind-float
-  - solar-hsat
-  - solar
-  - ror
 
 # Last grouping year 2025 instead of 2030: plants commissioned after 2025 are
 # added by catf_model add_planned_capacities as separate fixed links, instead
