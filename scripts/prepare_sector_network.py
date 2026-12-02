@@ -6925,8 +6925,8 @@ def add_enhanced_geothermal(
     dr = costs_config["fill_values"]["discount rate"]
     lt = costs.at["geothermal", "lifetime"]
     FOM = costs.at["geothermal", "FOM"] / 100
-    egs_annuity = pypsa.costs.annuity(lt, dr)
-    orc_annuity = pypsa.costs.annuity(costs.at["organic rankine cycle", "lifetime"], dr)
+    egs_annuity = pypsa.costs.annuity(dr, lt)
+    orc_annuity = pypsa.costs.annuity(dr, costs.at["organic rankine cycle", "lifetime"])
 
     # FOM is in %/year in the processed cost data
     if "CAPEX_well" in egs_potentials.columns:
@@ -7075,11 +7075,12 @@ def add_enhanced_geothermal(
         )
 
         if as_chp and bus + " urban central heat" in n.buses.index:
-            if egs_config["pipeline_capital_cost"]:
+            
+            if egs_config.get("pipeline_capital_cost"):
                 pipeline_capital_cost = (
-                    calculate_annuity(costs.at["geothermal","lifetime"], dr) *
-                    egs_config["pipeline_capital_cost"] * 
-                    1e3 * 
+                    pypsa.costs.annuity(dr, costs.at["geothermal", "lifetime"]) *
+                    egs_config["pipeline_capital_cost"] *
+                    1e3 *
                     Nyears
                 )
             else:
@@ -7090,7 +7091,7 @@ def add_enhanced_geothermal(
                 * efficiency_orc
                 * costs.at["geothermal", "district heat surcharge"]
                 / 100.0
-                + pipeline_capital_cost
+                + pipeline_capital_cost 
             )
             n.add(
                 "Link",
