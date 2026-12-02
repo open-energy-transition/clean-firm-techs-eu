@@ -289,7 +289,7 @@ catf_model:
       groups:
         Existing & planned nuclear:
           color: "#ff8c00"
-          carriers: [nuclear, uranium]
+          carriers: [nuclear]
         Advanced nuclear:   # new build, see advanced_carriers
           color: "#ffb870"
           carriers: [advanced nuclear]
