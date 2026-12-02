@@ -453,6 +453,30 @@ def adjust_renewable_capacity_limits(
     n.links.loc[limited, "p_nom_max"] = n.links.loc[limited, "p_nom_max"].clip(lower=0)
 
 
+def adjust_egs_capacity_limits(n: pypsa.Network, horizon: str):
+    egs_heat_links = n.links.query("carrier == 'geothermal heat'")
+    existing = egs_heat_links.query("~p_nom_extendable")
+
+    if existing.empty:
+        return
+    grouper = existing.index.str.replace(rf"-\d{4}$", "", regex=True)
+    existing_cap = existing.groupby(grouper).p_nom.sum()
+    existing_cap.index += f"-{horizon}"
+
+    existing_cap = existing_cap.reindex(
+        egs_heat_links.index.intersection(existing_cap.index)
+    )
+
+    n.links.loc[existing_cap.index, "p_nom_max"] -= existing_cap
+    exceeded = existing_cap.index[n.links.loc[existing_cap.index, "p_nom_max"] < 0]
+    if len(exceeded):
+        logger.warning(
+            f"Existing capacities larger than technical potential for {exceeded}, "
+            "adjust technical potential to existing capacities"
+        )
+        n.links.loc[exceeded, "p_nom_max"] = n.links.loc[exceeded, "p_nom_min"]
+
+
 def main(
     n: pypsa.Network,
     n_previous: pypsa.Network,
@@ -491,3 +515,6 @@ def main(
     disable_grid_expansion_if_limit_hit(n)
 
     adjust_renewable_capacity_limits(n, str(current_horizon), renewable_carriers)
+
+    if params.sector["enhanced_geothermal"]["enable"]:
+        adjust_egs_capacity_limits(n, str(current_horizon))
