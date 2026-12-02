@@ -24,7 +24,7 @@ rule build_cost_sensitivity:
     """Builds the CATF custom cost file of a run: baseline cost factors (e.g. solar +30%) followed by the per-group factors in catf_model.cost_sensitivity and the absolute values in catf_model.cost_overwrites."""
     input:
         costs=lambda w: [
-            rules.retrieve_cost_data.output["costs"].format(horizon=year)
+            rules.retrieve_costs.output["costs"].format(horizon=year)
             for year in cost_sensitivity_years(w)
         ],
         default="data/custom_costs.csv",
@@ -55,7 +55,7 @@ rule process_cost_data_planned:
     """Processes the costs of planned power plants like process_cost_data, but from the custom cost file without catf_model.cost_overwrites, so that they keep the default costs. Only used by runs with cost overwrites."""
     input:
         network=resources("networks/simplified.nc"),
-        costs=lambda w: rules.retrieve_cost_data.output["costs"].format(
+        costs=lambda w: rules.retrieve_costs.output["costs"].format(
             horizon=cost_year(w)
         ),
         custom_costs=[resources("custom_costs_planned.csv")],
