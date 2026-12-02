@@ -547,6 +547,46 @@ rule plot_egs_temperature_bands:
         scripts("catf_model/post_processing/plot_egs_temperature_bands.py")
 
 
+rule plot_egs_supply_curve:
+    """Plots the EGS supply curve of the runs with EGS, coloured by subsurface temperature, with the part built, per planning horizon."""
+    input:
+        temperatures=rules.plot_egs_temperature_bands.input.temperatures,
+    output:
+        CATF_COMPARISON + "plots/egs_supply_curve.png",
+    log:
+        CATF_COMPARISON + "logs/plot_egs_supply_curve.log",
+    threads: 1
+    resources:
+        mem_mb=2000,
+    params:
+        runs=CATF_EGS["runs"],
+        planning_horizons=config["planning_horizons"],
+        temperature_bands=CATF_EGS["temperature_bands"],
+    script:
+        scripts("catf_model/post_processing/plot_egs_supply_curve.py")
+
+
+rule plot_egs_temperature_map:
+    """Plots maps of the built EGS well capacity per region of the runs with EGS, split by subsurface temperature band, per planning horizon."""
+    input:
+        temperatures=rules.plot_egs_temperature_bands.input.temperatures,
+        regions=resources("onshore_regions.geojson"),
+    output:
+        CATF_COMPARISON + "plots/egs_temperature_map.png",
+    log:
+        CATF_COMPARISON + "logs/plot_egs_temperature_map.log",
+    threads: 1
+    resources:
+        mem_mb=4000,
+    params:
+        runs=CATF_EGS["runs"],
+        planning_horizons=config["planning_horizons"],
+        temperature_bands=CATF_EGS["temperature_bands"],
+        plotting=config_provider("plotting"),
+    script:
+        scripts("catf_model/post_processing/plot_egs_temperature_map.py")
+
+
 rule plot_sensitivity:
     """Plots the change in system costs, Capex, Opex and CO2 emissions of the low and high runs against a reference run per planning horizon."""
     input:
@@ -588,6 +628,8 @@ rule catf_post_processing:
             [
                 rules.plot_egs_expansion_map.output,
                 rules.plot_egs_temperature_bands.output,
+                rules.plot_egs_supply_curve.output,
+                rules.plot_egs_temperature_map.output,
             ]
             if set(CATF_EGS["runs"]) <= set(CATF_RUNS)
             else []

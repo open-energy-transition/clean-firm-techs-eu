@@ -45,7 +45,8 @@ catf_model:
       # edges, and at or above the last. One color per band, coldest first.
       temperature_bands:
         edges: [175, 200, 225]
-        colors: ["#f4a36c", "#e2783a", "#c4501f", "#8f3510"]
+        # Hue and lightness both change from band to band (amber -> purple)
+        colors: ["#f5b700", "#f0731f", "#c62d42", "#5b1a6e"]
     marginal_prices:
       # Bus carriers to export, or "all" for every bus carrier in the network
       carriers:

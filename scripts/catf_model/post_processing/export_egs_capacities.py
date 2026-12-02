@@ -19,6 +19,11 @@ link ``<bus> enhanced geothermal <step>`` (summed over build years), with:
   EGS potentials, set by ``build_egs_supply_curves``; empty for the default
   EGS data, which has no temperatures) and its ``band`` (``catf_model:
   post_processing: egs: temperature_bands``, ``unknown`` if empty),
+- ``x`` / ``y``: coordinates of the region,
+- ``potential``: well capacity built in earlier horizons plus what can still
+  be built (``p_nom_max`` of the extendable link) in this horizon (MW_th),
+- ``cost``: annualised cost of new wells in this horizon (``capital_cost`` of
+  the extendable link, per year of operation; EUR/kW_th/a),
 - ``wells`` / ``wells_new``: well capacity (MW_th), total and new in this horizon,
 - ``heat``: heat delivered by the wells to the surface plant (MWh_th/a),
 - ``electricity`` / ``district_heat``: ORC generation (MWh_el/a) and district
@@ -27,7 +32,8 @@ link ``<bus> enhanced geothermal <step>`` (summed over build years), with:
 
 Well link ``<step>`` is the region's ``<step>``-th supply-curve step in the
 order of the EGS potentials, as in ``add_enhanced_geothermal``. Used by
-``plot_egs_temperature_bands``.
+``plot_egs_temperature_bands``, ``plot_egs_supply_curve`` and
+``plot_egs_temperature_map``.
 """
 
 import logging
@@ -121,8 +127,12 @@ def egs_temperatures(
 ) -> pd.DataFrame:
     """Returns the EGS well capacity and supply per region and supply-curve step."""
     columns = [
+        "x",
+        "y",
         "temp_c",
         "band",
+        "potential",
+        "cost",
         "wells",
         "wells_new",
         "heat",
@@ -135,12 +145,22 @@ def egs_temperatures(
         return pd.DataFrame(
             columns=columns,
             index=pd.MultiIndex.from_tuples([], names=["location", "step"]),
-        )
+        ).astype({c: float for c in columns if c != "band"})
     wells = wells.loc[match.index]
     keys = [match.location, match.step.astype(int)]
+    extendable = wells.p_nom_extendable
+    # Annualised well cost of new build in this horizon, per year of operation
+    nyears = n.snapshot_weightings.objective.sum() / 8760.0
+    cost = wells.capital_cost.where(extendable).groupby(keys).max()
+    cost = cost.fillna(wells.capital_cost.groupby(keys).mean())
 
     df = pd.DataFrame(
         {
+            # Built in earlier horizons plus what can still be built
+            "potential": wells.p_nom_opt.where(~extendable, wells.p_nom_max)
+            .groupby(keys)
+            .sum(),
+            "cost": cost / nyears / 1e3,  # EUR/kW_th/a
             "wells": wells.p_nom_opt.groupby(keys).sum(),
             "wells_new": wells.p_nom_opt.where(wells.build_year == int(horizon), 0.0)
             .groupby(keys)
@@ -161,6 +181,8 @@ def egs_temperatures(
         ).sum()
         df[column] = share * output.reindex(location, fill_value=0.0).to_numpy()
 
+    df["x"] = n.buses.x.reindex(location).to_numpy()
+    df["y"] = n.buses.y.reindex(location).to_numpy()
     df["temp_c"] = temperatures.reindex(df.index)
     missing = df.index.difference(temperatures.index)
     if len(missing):
@@ -208,7 +230,9 @@ if __name__ == "__main__":
         step_temperatures(snakemake.input.potentials, horizon),
         snakemake.params.temperature_bands["edges"],
     )
-    temperatures.round(1).to_csv(snakemake.output.temperatures)
+    temperatures.round({"x": 4, "y": 4, "cost": 2}).round(
+        {c: 1 for c in temperatures.columns.difference(["x", "y", "cost", "band"])}
+    ).to_csv(snakemake.output.temperatures)
 
     by_band = temperatures.groupby("band")[
         ["wells", "heat", "electricity", "district_heat"]

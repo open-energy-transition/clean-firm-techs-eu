@@ -7,7 +7,7 @@
 <!-- Upcoming Release -->
 <!-- ================= -->
 
-* Add EGS post-processing for the geothermal runs (`catf_model: post_processing: egs`): a map of the electric and district heat capacity per region (`egs_expansion_map.png`) and the supply per reservoir temperature band of the wells (`egs_temperature_bands.png`), from the CSVs of rule `export_egs_capacities`.
+* Add EGS post-processing for the geothermal runs (`catf_model: post_processing: egs`): a map of the electric and district heat capacity per region (`egs_expansion_map.png`) and, by subsurface temperature band of the wells, the supply (`egs_temperature_bands.png`), the supply curve with the part built (`egs_supply_curve.png`) and a map of the built wells (`egs_temperature_map.png`), from the CSVs of rule `export_egs_capacities`.
 
 * Add new data source for "Enhanced Geothermal Systems" supply curves. Modify implementation to account for the new data format and assumptions. Add 2 advanced scenarios `low-geothermal` and `high-geothermal` with EGS expansion allowed from 2040 ([#75](https://github.com/open-energy-transition/clean-firm-techs-eu/pull/75)).
 
