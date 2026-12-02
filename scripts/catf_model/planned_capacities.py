@@ -89,7 +89,6 @@ def add_planned_capacities(
         powerplants_file=io.StringIO(planned.to_csv()),
         countries=params.countries,
         capacity_threshold=params.existing_capacities["threshold_capacity"],
-        lifetime_values=params.costs["fill_values"],
         renewable_carriers=[],
         spatial=define_spatial(n.buses[n.buses.carrier == "AC"].index, params.sector),
         solar_rooftop_ratio=params.existing_capacities["solar_rooftop_ratio"],

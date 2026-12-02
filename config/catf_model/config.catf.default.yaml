@@ -119,6 +119,9 @@ catf_model:
           CHP CC:   # advanced: gas and biomass CHPs with carbon capture
             color: "#86c5bd"
             carriers: [urban central gas CHP CC, urban central solid biomass CHP CC]
+          Gas power CC:   # advanced: carbon capture
+            color: "#5b8c7d"
+            carriers: [CCGT CC]
           Biomass CHP:
             color: "#baa741"
             carriers: [urban central solid biomass CHP]
@@ -232,6 +235,7 @@ catf_model:
       - Wind
       - Solar
       - Gas power
+      - Gas power CC
       - Fuel cells
       - Oil
       - Storage & grid losses
@@ -324,6 +328,9 @@ catf_model:
         CHP CC:   # advanced: gas and biomass CHPs with carbon capture
           color: "#86c5bd"
           carriers: [urban central gas CHP CC, urban central solid biomass CHP CC]
+        Gas power CC:   # advanced: carbon capture
+          color: "#5b8c7d"
+          carriers: [CCGT CC]
         Biomass CHP:
           color: "#baa741"
           carriers: [urban central solid biomass CHP]
@@ -477,7 +484,7 @@ catf_model:
         # Plants with carbon capture (incl. the plant itself), DAC and CO2 storage
         CCS & DAC:
           color: "#2f9e94"
-          groups: [CHP CC, SMR CC, Biofuels & biogas CC, DAC & industry CC, CO2 storage]
+          groups: [CHP CC, Gas power CC, SMR CC, Biofuels & biogas CC, DAC & industry CC, CO2 storage]
         Networks:
           color: "#9467bd"
           groups: [Networks]
