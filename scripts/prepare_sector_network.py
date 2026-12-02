@@ -7252,7 +7252,12 @@ def scale_electricity_demand(n: pypsa.Network, factors: dict[str, float]) -> Non
         logger.info(f"Scaled the '{carrier}' load by {factor}.")
 
 
-def add_nuclear_chp(n: pypsa.Network, parameters: dict, costs: pd.DataFrame) -> None:
+def add_nuclear_chp(
+    n: pypsa.Network,
+    parameters: dict,
+    costs: pd.DataFrame,
+    spatial: SimpleNamespace,
+) -> None:
     """
     Add nuclear CHP to the network.
 
@@ -7323,8 +7328,8 @@ def add_nuclear_chp(n: pypsa.Network, parameters: dict, costs: pd.DataFrame) -> 
     # and annualised with the reactor lifetime and discount rate.
     nyears = n.snapshot_weightings.generators.sum() / 8760
     eta_heat = eta_nuclear / parameters["c_v"]
-    annuity = calculate_annuity(
-        costs.at["nuclear", "lifetime"], costs.at["nuclear", "discount rate"]
+    annuity = pypsa.costs.annuity(
+        costs.at["nuclear", "discount rate"], costs.at["nuclear", "lifetime"]
     )
     heat_capital_cost = (
         annuity * parameters["heat_link_capital_cost"] * 1e3 * eta_heat * nyears
@@ -7635,7 +7640,7 @@ def main(
         int(year) for year in params.catf_cost_overwrite_years
     }:
         logger.info("Adding nuclear CHP.")
-        add_nuclear_chp(n, params.catf_nuclear_chp["parameters"], costs)
+        add_nuclear_chp(n, params.catf_nuclear_chp["parameters"], costs, spatial)
 
     if options["enhanced_geothermal"]["enable"]:
         logger.info("Adding Enhanced Geothermal Systems (EGS).")
