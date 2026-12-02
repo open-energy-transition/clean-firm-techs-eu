@@ -505,4 +505,5 @@ def main(
 
     adjust_renewable_capacity_limits(n, str(current_horizon), renewable_carriers)
 
-    adjust_egs_capacity_limits(n, str(current_horizon))
+    if params.sector["enhanced_geothermal"]["enable"]:
+        adjust_egs_capacity_limits(n, str(current_horizon))

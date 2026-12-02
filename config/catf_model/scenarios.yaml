@@ -188,6 +188,7 @@ high-geothermal:
   sector:
     enhanced_geothermal:
       enable: true
+      pipeline_capital_cost: 1200 # Eur/kW_th for district heating links
       supply_curve: &egs_supply_curve
         # --- data
         # Site-level costs in the EU_EGS_SupplyCurves_GEOELEC.csv format
@@ -269,6 +270,7 @@ low-geothermal:
   sector:
     enhanced_geothermal:
       enable: true
+      pipeline_capital_cost: 1200 # Eur/kW_th for district heating links
       supply_curve:
         <<: *egs_supply_curve
         cost_multipliers:   # on the supply-curve costs, in all horizons

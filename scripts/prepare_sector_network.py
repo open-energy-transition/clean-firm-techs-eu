@@ -5872,7 +5872,6 @@ def add_enhanced_geothermal(
 
     Nyears = n.snapshot_weightings.generators.sum() / 8760
     dr = costs_config["fill_values"]["discount rate"]
-    lt = costs.at["geothermal", "lifetime"]
     FOM = costs.at["geothermal", "FOM"] / 100
     egs_annuity = calculate_annuity(costs.at["geothermal", "lifetime"], dr)
     orc_annuity = calculate_annuity(costs.at["organic rankine cycle", "lifetime"], dr)
@@ -6014,16 +6013,30 @@ def add_enhanced_geothermal(
         )
 
         if as_chp and bus + " urban central heat" in n.buses.index:
+            if egs_config["pipeline_capital_cost"]:
+                pipeline_capital_cost = (
+                    calculate_annuity(costs.at["geothermal","lifetime"], dr) *
+                    egs_config["pipeline_capital_cost"] * 
+                    1e3 * 
+                    Nyears
+                )
+            else:
+                pipeline_capital_cost = 0.0
+
+            dh_capital_cost = (
+                orc_capital_cost
+                * efficiency_orc
+                * costs.at["geothermal", "district heat surcharge"]
+                / 100.0
+                + pipeline_capital_cost
+            )
             n.add(
                 "Link",
                 bus + " geothermal heat district heat",
                 bus0=f"{bus} geothermal heat surface",
                 bus1=bus + " urban central heat",
                 carrier="geothermal district heat",
-                capital_cost=orc_capital_cost
-                * efficiency_orc
-                * costs.at["geothermal", "district heat surcharge"]
-                / 100.0,
+                capital_cost=dh_capital_cost,
                 efficiency=efficiency_dh,
                 p_nom_extendable=True,
                 lifetime=costs.at["geothermal", "lifetime"],
