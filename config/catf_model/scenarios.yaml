@@ -221,15 +221,16 @@ low-hydrogen:    # PyPSA 2040 investment -40%, closer to Chinese costs
       fuel cell:
         investment: 761.4078    # EUR/kW_e, 0.6x PyPSA 2040 (1269.013)
 
-# Carbon capture: DAC and CCS in power (CHPs), hydrogen (SMR), biofuels and
+# Carbon capture: DAC and CCS in power (CCGTs, CHPs), hydrogen (SMR), biofuels and
 # industry (not in the baseline). Without the Allam cycle. The capture costs
 # are the technology-data rows used by PyPSA-Eur: biomass CHP capture (gas and
-# biomass CHP CC, biogas and BtL CC), cement capture (industry CC); SMR CC and
+# biomass CHP CC, biogas and BtL CC), cement capture (CCGT and industry CC); SMR CC and
 # biogas CC are whole plants, as there is no separate capture cost.
 high-ccs:   # DAC: PyPSA 2025; other CCS: 1.25x PyPSA 2040
   sector:
     dac: true
     SMR_cc: true
+    ccgt_cc: true
     biogas_upgrading_cc: true
     biomass_to_liquid_cc: true
     methanol:
@@ -247,6 +248,8 @@ high-ccs:   # DAC: PyPSA 2025; other CCS: 1.25x PyPSA 2040
           DAC:
             p_nom_max: {2030: 0, 2040: .inf, 2050: .inf}
           SMR CC:
+            p_nom_max: {2030: 0, 2040: .inf, 2050: .inf}
+          CCGT CC:
             p_nom_max: {2030: 0, 2040: .inf, 2050: .inf}
           biogas to gas CC:
             p_nom_max: {2030: 0, 2040: .inf, 2050: .inf}
@@ -280,6 +283,7 @@ low-ccs:    # DAC: PyPSA 2040; other CCS: 0.8x PyPSA 2040
   sector:
     dac: true
     SMR_cc: true
+    ccgt_cc: true
     biogas_upgrading_cc: true
     biomass_to_liquid_cc: true
     methanol:
@@ -297,6 +301,8 @@ low-ccs:    # DAC: PyPSA 2040; other CCS: 0.8x PyPSA 2040
           DAC:
             p_nom_max: {2030: 0, 2040: .inf, 2050: .inf}
           SMR CC:
+            p_nom_max: {2030: 0, 2040: .inf, 2050: .inf}
+          CCGT CC:
             p_nom_max: {2030: 0, 2040: .inf, 2050: .inf}
           biogas to gas CC:
             p_nom_max: {2030: 0, 2040: .inf, 2050: .inf}

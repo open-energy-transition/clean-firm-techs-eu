@@ -74,6 +74,7 @@ sector:
   dac: false
   SMR_cc: false
   coal_cc: false
+  ccgt_cc: false
   allam_cycle_gas: false
   biomass_to_liquid_cc: false
   biogas_upgrading_cc: false
