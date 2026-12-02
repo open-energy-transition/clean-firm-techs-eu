@@ -471,12 +471,18 @@ rule plot_transmission_expansion_map:
         scripts("catf_model/post_processing/plot_transmission_expansion_map.py")
 
 
+CATF_EGS = config["catf_model"]["post_processing"]["egs"]
+
+
 rule export_egs_capacities:
-    """Exports the enhanced geothermal (EGS) electric and district heat capacity per region of a solved network."""
+    """Exports the enhanced geothermal (EGS) electric and district heat capacity per region, and the well capacity and supply per region and temperature band, of a solved network (runs with EGS only)."""
     input:
         network=RESULTS + "networks/solved_{horizon}.nc",
+        # Mean temperature per supply-curve step
+        potentials=resources("egs_potentials.csv"),
     output:
-        RESULTS + "csvs/egs_capacities/{horizon}.csv",
+        capacities=RESULTS + "csvs/egs_capacities/{horizon}.csv",
+        temperatures=RESULTS + "csvs/egs_capacities/temperatures_{horizon}.csv",
     log:
         RESULTS + "logs/export_egs_capacities_{horizon}.log",
     benchmark:
@@ -484,11 +490,10 @@ rule export_egs_capacities:
     threads: 1
     resources:
         mem_mb=4000,
+    params:
+        temperature_bands=CATF_EGS["temperature_bands"],
     script:
         scripts("catf_model/post_processing/export_egs_capacities.py")
-
-
-CATF_EGS = config["catf_model"]["post_processing"]["egs"]
 
 
 rule plot_egs_expansion_map:
@@ -515,6 +520,31 @@ rule plot_egs_expansion_map:
         plotting=config_provider("plotting"),
     script:
         scripts("catf_model/post_processing/plot_egs_expansion_map.py")
+
+
+rule plot_egs_temperature_bands:
+    """Plots the EGS electricity and district heat supply of the runs with EGS per reservoir temperature band, per planning horizon."""
+    input:
+        # Ordered by run, then horizon, as the script expects
+        temperatures=expand(
+            RESULTS + "csvs/egs_capacities/temperatures_{horizon}.csv",
+            run=CATF_EGS["runs"],
+            horizon=config["planning_horizons"],
+        ),
+    output:
+        plot=CATF_COMPARISON + "plots/egs_temperature_bands.png",
+        csv=CATF_COMPARISON + "egs_temperature_bands.csv",
+    log:
+        CATF_COMPARISON + "logs/plot_egs_temperature_bands.log",
+    threads: 1
+    resources:
+        mem_mb=2000,
+    params:
+        runs=CATF_EGS["runs"],
+        planning_horizons=config["planning_horizons"],
+        temperature_bands=CATF_EGS["temperature_bands"],
+    script:
+        scripts("catf_model/post_processing/plot_egs_temperature_bands.py")
 
 
 rule plot_sensitivity:
@@ -555,7 +585,10 @@ rule catf_post_processing:
         ),
         # Only for scenario sets with the EGS runs (e.g. advanced)
         (
-            rules.plot_egs_expansion_map.output
+            [
+                rules.plot_egs_expansion_map.output,
+                rules.plot_egs_temperature_bands.output,
+            ]
             if set(CATF_EGS["runs"]) <= set(CATF_RUNS)
             else []
         ),
