@@ -28,4 +28,3 @@ catf_model:
         Hydrogen (electrolysis, fuel cells) costs: [low-hydrogen, high-hydrogen]
         Carbon capture (CCS, DAC) costs: [low-ccs, high-ccs]
         Iron-air storage costs: [low-iron-air, high-iron-air]
-        EGS (Enhanced Geothermal Systems) costs: [low-geothermal, high-geothermal]
