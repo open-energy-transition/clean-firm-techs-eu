@@ -191,10 +191,15 @@ def plot_maps(
         )
 
     color_handles = [marker(colors[b], 80, b) for b in bands]
+    sizes = legend_values(max_gw)
     size_handles = [
-        marker(TEXT_SECONDARY, v * scale, f"{v:g} GW$_{{th}}$")
-        for v in legend_values(max_gw)
+        marker(TEXT_SECONDARY, v * scale, f"{v:g} GW$_{{th}}$") for v in sizes
     ]
+    # Rows as tall as the largest size circle (its diameter in points), so that
+    # the layout keeps room for it below the maps
+    fontsize = 8
+    max_diameter = np.sqrt(max(sizes, default=0.0) * scale)
+    handleheight = max(0.7, 1.15 * max_diameter / fontsize)
     # The legend fills column by column, so interleave the rows and pad the
     # shorter one with empty entries
     ncol = max(len(color_handles), len(size_handles))
@@ -210,12 +215,13 @@ def plot_maps(
         loc="outside lower center",
         ncol=ncol,
         frameon=False,
-        fontsize=8,
+        fontsize=fontsize,
         labelcolor=TEXT_PRIMARY,
-        # Room for the largest size circle (MAX_MARKER_AREA, ~30 pt across)
-        handlelength=4,
+        # Room for the largest size circle, across and in height
+        handlelength=max(4.0, handleheight),
+        handleheight=handleheight,
         columnspacing=1.0,
-        labelspacing=1.2,
+        labelspacing=0.4,
     )
     fig.suptitle(
         "Enhanced geothermal: built well capacity per region by subsurface temperature",
