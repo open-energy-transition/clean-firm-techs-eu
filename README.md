@@ -56,8 +56,8 @@ Each scenario makes one advanced technology buildable from 2040 and sets its hig
 
 | Scenario | What changes (from 2040) |
 |---|---|
-| `high-nuclear` | New-build nuclear: investment 8880 EUR/kW, financial lifetime 40 years |
-| `low-nuclear` | New-build nuclear: investment 6490 EUR/kW, financial lifetime 60 years |
+| `high-nuclear` | New-build nuclear and nuclear CHP: investment 8880 EUR/kW, financial lifetime 40 years |
+| `low-nuclear` | New-build nuclear and nuclear CHP: investment 6490 EUR/kW, financial lifetime 60 years |
 | `high-hydrogen` | Electrolysis and fuel cells: PyPSA 2040 investment and electrolysis efficiency |
 | `low-hydrogen` | Electrolysis and fuel cells: PyPSA 2040 investment -40%, PyPSA 2040 electrolysis efficiency |
 | `high-ccs` | Carbon capture (DAC, SMR, gas and biomass CHPs, biogas, biomass-to-liquid, biomass-to-methanol, industry): DAC at PyPSA 2025 investment, other capture PyPSA 2040 investment +25% |
@@ -66,6 +66,8 @@ Each scenario makes one advanced technology buildable from 2040 and sets its hig
 | `low-iron-air` | Iron-air storage (100 hours): PyPSA 2040 investment (~1400 EUR/kW) |
 
 New-build nuclear is not available in the baseline; the PyPSA default cost is 10806 EUR/kW with a 40-year lifetime. Planned plants (e.g. Hinkley Point C) are not new build: in all runs they are added as separate fixed links (`<bus> <carrier> planned-<horizon>`) with the default costs and their own decommissioning date. In all runs, existing and planned nuclear plants run for 80 years from commissioning (`catf_model: nuclear: lifetime_extension`), even where their decommissioning date is earlier; plants already closed before 2024 stay closed. In all runs, existing and new-build nuclear are links from the uranium bus, which is supplied at the uranium fuel cost.
+
+Electrolysis, fuel cells, carbon capture (including DAC) and iron-air storage are not available in the baseline either; each pair of runs enables only its own technologies. The Allam cycle is not included. For SMR CC and biogas CC the whole plant is scaled, as technology-data has no separate capture cost for them; the other CCS routes scale the capture cost (`biomass CHP capture`, `cement capture`).
 
 #### Nuclear CHP
 
@@ -89,11 +91,7 @@ The constraints are added in `data/custom_extra_functionality.py`:
 
 Heat extraction is optional: the model sizes the heat link only as large as the heat is worth, and pays its investment only for that capacity. At the 20% cap, heat is about 41% of the plant output (0.2 F of heat against 0.29 F of electricity), and electricity output is about 10% below an electricity-only plant.
 
-All three links have the nuclear lifetime and retire together. In later horizons, a heat link is kept or removed together with its turbine power link (`add_brownfield.py`), so that the constraints always find the pair. The plots show the three carriers as one group, "Nuclear CHP". Per run, `plots/nuclear_chp_per_node.png` shows the electricity and heat output of nuclear CHP per node and planning horizon, with the heat share of the output (data in `csvs/nuclear_chp/<horizon>.csv`, rule `plot_all_nuclear_chp`).
-
-
-Electrolysis, fuel cells, carbon capture (including DAC) and iron-air storage are not available in the baseline either; each pair of runs enables only its own technologies. The Allam cycle is not included. For SMR CC and biogas CC the whole plant is scaled, as technology-data has no separate capture cost for them; the other CCS routes scale the capture cost (`biomass CHP capture`, `cement capture`). 
-
+All three links have the nuclear lifetime and retire together. In later horizons, a heat link is kept or removed together with its turbine power link (`add_brownfield.py`), so that the constraints always find the pair. The plots show the three carriers, together with electricity-only new-build nuclear, as one group, "Advanced nuclear CHP". Per run, `plots/nuclear_chp_per_node.png` shows the electricity and heat output of nuclear CHP per node and planning horizon, with the heat share of the output (data in `csvs/nuclear_chp/<horizon>.csv`, rule `plot_all_nuclear_chp`).
 
 ## Running with pixi tasks
 
