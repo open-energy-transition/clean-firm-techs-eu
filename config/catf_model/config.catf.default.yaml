@@ -91,13 +91,11 @@ catf_model:
           Existing & planned nuclear:
             color: "#ff8c00"
             carriers: [nuclear]
-          Advanced nuclear:   # new build, see advanced_carriers
+          # New build (see advanced_carriers) and nuclear CHP
+          # (catf_model.nuclear_chp: reactor, turbine power and district heat)
+          Advanced nuclear CHP:
             color: "#ffb870"
-            carriers: [advanced nuclear]
-          # Nuclear CHP (catf_model.nuclear_chp): reactor, turbine power and district heat
-          Nuclear CHP:
-            color: "#f5ca95"
-            carriers: [nuclear steam, nuclear electricity, nuclear heat]
+            carriers: [advanced nuclear, nuclear steam, nuclear electricity, nuclear heat]
           Wind:
             color: "#235ebc"
             carriers: [onwind, offwind-ac, offwind-dc, offwind-float]
@@ -198,8 +196,7 @@ catf_model:
       # not listed follow in the order of the groups.
       order:
       - Existing & planned nuclear
-      - Advanced nuclear
-      - Nuclear CHP
+      - Advanced nuclear CHP
       - Coal & lignite
       - Biomass CHP
       - Gas CHP
@@ -256,13 +253,11 @@ catf_model:
         Existing & planned nuclear:
           color: "#ff8c00"
           carriers: [nuclear]
-        Advanced nuclear:   # new build, see advanced_carriers
+        # New build (see advanced_carriers) and nuclear CHP
+        # (catf_model.nuclear_chp: reactor, turbine power and district heat)
+        Advanced nuclear CHP:
           color: "#ffb870"
-          carriers: [advanced nuclear]
-        # Nuclear CHP (catf_model.nuclear_chp): reactor, turbine power and district heat
-        Nuclear CHP:
-          color: "#f5ca95"
-          carriers: [nuclear steam, nuclear electricity, nuclear heat]
+          carriers: [advanced nuclear, nuclear steam, nuclear electricity, nuclear heat]
         Onshore wind:
           color: "#235ebc"
           carriers: [onwind]
@@ -377,15 +372,12 @@ catf_model:
         Existing & planned nuclear:
           color: "#ff8c00"
           groups: [Existing & planned nuclear]
-        Advanced nuclear:
+        Advanced nuclear CHP:
           color: "#ffb870"
-          groups: [Advanced nuclear]
+          groups: [Advanced nuclear CHP]
         Uranium supply:
           color: "#b35c00"
           groups: [Uranium supply]
-        Nuclear CHP:
-          color: "#f5ca95"
-          groups: [Nuclear CHP]
         Wind:
           color: "#235ebc"
           groups: [Onshore wind, Offshore wind]
