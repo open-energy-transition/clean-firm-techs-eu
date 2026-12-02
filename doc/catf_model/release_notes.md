@@ -7,6 +7,8 @@
 <!-- Upcoming Release -->
 <!-- ================= -->
 
+* Export the capacity factors (`p_max_pu`) of solar, onshore and offshore wind per node and snapshot (`csvs/capacity_factors/{horizon}/`, one CSV per carrier), set in `catf_model.post_processing.capacity_factors.carriers` ([#81](https://github.com/open-energy-transition/clean-firm-techs-eu/pull/81)).
+
 * Add the advanced-technology scenarios `high-hydrogen` / `low-hydrogen` (electrolysis and fuel cells), `high-ccs` / `low-ccs` (carbon capture including DAC) and `high-iron-air` / `low-iron-air` (iron-air storage), each buildable from 2040 with the stakeholder cost assumptions, and their rows in the sensitivity plot of the advanced set. Underground hydrogen storage (salt caverns) is now available in all runs (PyPSA-Eur default), instead of being disabled in `config.base.yaml`. The advanced technologies have their own groups in the plots (electrolysis, fuel cells, iron-air, carbon capture by product: "CHP CC", "SMR CC", "Biofuels & biogas CC" and "DAC & industry CC", which together with CO2 storage form the "CCS & DAC" cost category; iron-air has its own cost category) instead of "Other" ([#70](https://github.com/open-energy-transition/clean-firm-techs-eu/pull/70)).
 
 * Show new-build nuclear ("Advanced nuclear") apart from existing and planned nuclear in the capacity, generation, cost, energy balance and dispatch plots. New-build links of the carriers in `catf_model: post_processing: advanced_carriers` are exported as `advanced <carrier>`; the uranium supply is shown as its own group ([#73](https://github.com/open-energy-transition/clean-firm-techs-eu/pull/73)).
