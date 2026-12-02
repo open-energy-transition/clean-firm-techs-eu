@@ -168,10 +168,9 @@ if __name__ == "__main__":
     baseline_1990 = (
         co2_emissions_year(
             countries=snakemake.params.countries,
-            input_eurostat=snakemake.input.eurostat,
+            co2_totals=snakemake.input.co2_totals,
             options=snakemake.params.sector,
-            emissions_scope=co2_budget["emissions_scope"],
-            input_co2=snakemake.input.co2,
+            international_bunkers=co2_budget["international_bunkers"],
             year=1990,
         )
         * 1e9  # GtCO2 to tCO2
