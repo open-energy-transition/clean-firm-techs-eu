@@ -6957,14 +6957,13 @@ def add_enhanced_geothermal(
             * Nyears
         )
 
-        egs_potentials["orc_capital_cost"] = (orc_annuity + FOM / (1.0 + FOM)) * orc_capex * Nyears
-
-
+        egs_potentials["orc_capital_cost"] = (
+            (orc_annuity + FOM / (1.0 + FOM)) * orc_capex * Nyears
+        )
 
     assert (egs_potentials["capital_cost"] > 0).all(), (
         "Error in EGS cost, negative values found."
     )
-
 
     efficiency_orc = costs.at["organic rankine cycle", "electricity-input"]
     efficiency_dh = costs.at["geothermal", "district heat-input"]
@@ -7075,13 +7074,12 @@ def add_enhanced_geothermal(
         )
 
         if as_chp and bus + " urban central heat" in n.buses.index:
-            
             if egs_config.get("pipeline_capital_cost"):
                 pipeline_capital_cost = (
-                    pypsa.costs.annuity(dr, costs.at["geothermal", "lifetime"]) *
-                    egs_config["pipeline_capital_cost"] *
-                    1e3 *
-                    Nyears
+                    pypsa.costs.annuity(dr, costs.at["geothermal", "lifetime"])
+                    * egs_config["pipeline_capital_cost"]
+                    * 1e3
+                    * Nyears
                 )
             else:
                 pipeline_capital_cost = 0.0
@@ -7091,7 +7089,7 @@ def add_enhanced_geothermal(
                 * efficiency_orc
                 * costs.at["geothermal", "district heat surcharge"]
                 / 100.0
-                + pipeline_capital_cost 
+                + pipeline_capital_cost
             )
             n.add(
                 "Link",
