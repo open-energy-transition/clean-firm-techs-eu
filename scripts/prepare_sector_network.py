@@ -7089,7 +7089,7 @@ def add_enhanced_geothermal(
                 * efficiency_orc
                 * costs.at["geothermal", "district heat surcharge"]
                 / 100.0
-                + pipeline_capital_cost
+                + pipeline_capital_cost * efficiency_dh
             )
             n.add(
                 "Link",

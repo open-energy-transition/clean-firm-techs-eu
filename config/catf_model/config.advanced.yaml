@@ -5,16 +5,16 @@
 run:
   name:
   - baseline
-  # - high-nuclear
-  # - low-nuclear
+  - high-nuclear
+  - low-nuclear
   - high-geothermal
   - low-geothermal
-  # - high-hydrogen
-  # - low-hydrogen
-  # - high-ccs
-  # - low-ccs
-  # - high-iron-air
-  # - low-iron-air
+  - high-hydrogen
+  - low-hydrogen
+  - high-ccs
+  - low-ccs
+  - high-iron-air
+  - low-iron-air
 
 catf_model:
   post_processing:
