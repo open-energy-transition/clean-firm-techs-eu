@@ -7,13 +7,11 @@ Exports the capacity factors (generator ``p_max_pu``) of selected renewable carr
 The carriers are set in ``catf_model.post_processing.capacity_factors.carriers``.
 Writes one wide CSV per carrier (e.g. ``solar.csv``, ``offwind-ac.csv``) with
 snapshots as rows and nodes (bus ``location``, e.g. ``DE0 0``) as columns, so
-all carriers share the node names, also those at other buses than AC (e.g.
-rooftop solar at the low voltage buses). The values are the available output per unit of capacity before
+all carriers share the node names. The values are the available output per unit of capacity before
 curtailment. Generators of the same carrier and node built in different years
 share one profile, so each node gets one column. Alongside the capacity
 factors, ``carriers.csv`` lists each carrier with its file name and number of
-nodes. Snapshot weightings for averages under time aggregation are written by
-``export_marginal_prices`` to ``csvs/snapshot_weightings/{horizon}.csv``.
+nodes.
 """
 
 import logging
