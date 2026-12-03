@@ -60,6 +60,44 @@ rule export_all_marginal_prices:
         ),
 
 
+rule export_capacity_factors:
+    """Exports the capacity factors (p_max_pu) of the configured renewable carriers as one CSV per carrier, by node."""
+    input:
+        network=RESULTS + "networks/solved_{horizon}.nc",
+    output:
+        directory=directory(RESULTS + "csvs/capacity_factors/{horizon}"),
+    log:
+        RESULTS + "logs/export_capacity_factors_{horizon}.log",
+    benchmark:
+        (RESULTS + "benchmarks/export_capacity_factors_{horizon}")
+    threads: 1
+    resources:
+        mem_mb=4000,
+    params:
+        carriers=config_provider(
+            "catf_model",
+            "post_processing",
+            "capacity_factors",
+            "carriers",
+        ),
+    script:
+        scripts("catf_model/post_processing/export_capacity_factors.py")
+
+
+rule export_all_capacity_factors:
+    """Collects the capacity factor CSVs for all runs and planning horizons."""
+    input:
+        expand(
+            RESULTS + "csvs/capacity_factors/{horizon}",
+            run=config["run"]["name"],
+            horizon=(
+                config["planning_horizons"][-1]
+                if config["foresight"] == "perfect"
+                else config["planning_horizons"]
+            ),
+        ),
+
+
 rule export_co2_emissions:
     """Exports CO2 emissions of all planning horizons, absolute and relative to 1990, and their breakdown by technology."""
     input:
@@ -576,6 +614,7 @@ rule catf_post_processing:
             else []
         ),
         rules.export_all_marginal_prices.input,
+        rules.export_all_capacity_factors.input,
         rules.export_all_co2_emissions.input,
         rules.export_all_energy_balances.input,
         rules.plot_all_energy_balances_developer.input,

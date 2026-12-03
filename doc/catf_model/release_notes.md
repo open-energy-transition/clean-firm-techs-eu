@@ -7,6 +7,8 @@
 <!-- Upcoming Release -->
 <!-- ================= -->
 
+* Export the capacity factors (`p_max_pu`) of solar, onshore and offshore wind technologies per node and snapshot (`csvs/capacity_factors/{horizon}/`, one CSV per carrier), set in `catf_model.post_processing.capacity_factors.carriers` ([#81](https://github.com/open-energy-transition/clean-firm-techs-eu/pull/81)).
+
 * Add nuclear CHP for district heating to the `high-nuclear` and `low-nuclear` scenarios from 2040 (`catf_model: nuclear_chp`). Every 6 MW_th of heat costs 1 MW_e, and heat is capped at 20% of the reactor thermal output by a backpressure constraint in `data/custom_extra_functionality.py`; heat extraction is optional ([#76](https://github.com/open-energy-transition/clean-firm-techs-eu/pull/76)).
 
 * Add new data source for "Enhanced Geothermal Systems" supply curves. Modify implementation to account for the new data format and assumptions. Add 2 advanced scenarios `low-geothermal` and `high-geothermal` with EGS expansion allowed from 2040 ([#75](https://github.com/open-energy-transition/clean-firm-techs-eu/pull/75)).
