@@ -23,6 +23,8 @@ run:
   - low-demand
   - transmission-optimal-expansion
   - transmission-volume-1.25
+  - co2-sink-500
+  - co2-sink-100
 
 catf_model:
   post_processing:
@@ -45,3 +47,7 @@ catf_model:
         Transmission expansion:
           Volume +25% per horizon: transmission-volume-1.25
           Cost-optimal: transmission-optimal-expansion
+        # Both lower the ceiling of the CO2 price below the baseline (1000 EUR/tCO2)
+        CO2 sink price:
+          500 EUR/tCO2: co2-sink-500
+          100 EUR/tCO2: co2-sink-100
