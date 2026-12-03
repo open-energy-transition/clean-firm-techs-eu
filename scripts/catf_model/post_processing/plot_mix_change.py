@@ -16,8 +16,10 @@ storage and grid losses are left out). Each figure has two panels:
   advanced-technology runs) and planning horizon in
   ``catf_model.post_processing.mix_change.horizons`` (e.g. 2040 and 2050, when
   the advanced technologies can be built), the supply minus that of the
-  reference run in the same horizon. Increases are stacked above zero,
-  decreases below, and the diamond marks the change of the total supply.
+  reference run in the same horizon, with the high runs (``high-*``) in the top
+  row and the low runs (``low-*``) in the bottom row on a shared y-axis.
+  Increases are stacked above zero, decreases below, and the diamond marks the
+  change of the total supply.
 
 Also writes the plotted values as a long-format CSV with the columns carrier,
 scenario, planning_horizon, group, value and unit, and the column ``kind``
@@ -89,16 +91,35 @@ def plot_mix_change(
     carrier: str,
     reference: str,
 ) -> plt.Figure:
-    """Draws the reference supply mix and the changes of the runs side by side."""
+    """
+    Draws the reference supply mix next to the changes of the runs.
+
+    The changes are split in two rows with a shared y-axis: the high runs
+    (``high-*``) on top and the low runs (``low-*``) below.
+    """
     unit = reference_mix.unit.iloc[0]
-    fig, (ax_ref, ax_change) = plt.subplots(
-        1,
-        2,
-        figsize=(3.5 + 0.55 * (len(reference_mix) + len(change)), 4.5),
-        width_ratios=[len(reference_mix) + 1, len(change) + 1],
+    scenarios = change.index.get_level_values("scenario")
+    rows = {
+        "high": change[scenarios.str.startswith("high-")],
+        "low": change[scenarios.str.startswith("low-")],
+    }
+    other = sorted(
+        set(scenarios) - set(rows["high"].index.unique("scenario"))
+        - set(rows["low"].index.unique("scenario"))
+    )
+    if other:
+        raise ValueError(f"Runs neither high-* nor low-*: {other}")
+
+    n_change = max(len(r) for r in rows.values())
+    fig, axes = plt.subplot_mosaic(
+        [["ref", "high"], ["ref", "low"]],
+        figsize=(3.5 + 0.55 * (len(reference_mix) + n_change), 8),
+        width_ratios=[len(reference_mix) + 1, n_change + 1],
         facecolor=SURFACE,
         layout="constrained",
     )
+    ax_ref = axes["ref"]
+    axes["low"].sharey(axes["high"])
 
     plot_carrier(
         reference_mix,
@@ -112,23 +133,28 @@ def plot_mix_change(
         f"{carrier} supply [{unit}]", color=TEXT_SECONDARY, fontsize=9
     )
 
-    plot_carrier(
-        change,
-        order,
-        colors,
-        f"Change vs {reference}",
-        net_marker=True,
-        label_at_net=True,
-        ax=ax_change,
-        legend=False,
-    )
-    ax_change.set_ylabel(
-        f"{carrier} supply change [{unit}]", color=TEXT_SECONDARY, fontsize=9
-    )
+    for row, table in rows.items():
+        ax = axes[row]
+        if table.empty:
+            ax.set_visible(False)
+            continue
+        plot_carrier(
+            table,
+            order,
+            colors,
+            f"Change vs {reference}, {row} runs",
+            net_marker=True,
+            label_at_net=True,
+            ax=ax,
+            legend=False,
+        )
+        ax.set_ylabel(
+            f"{carrier} supply change [{unit}]", color=TEXT_SECONDARY, fontsize=9
+        )
 
-    # One legend for both panels, in the configured group order, then the net marker
+    # One legend for all panels, in the configured group order, then the net marker
     handles = {}
-    for ax in (ax_ref, ax_change):
+    for ax in axes.values():
         for handle, label in zip(*ax.get_legend_handles_labels()):
             handles.setdefault(label, handle)
     labels = [g for g in order if g in handles] + [
