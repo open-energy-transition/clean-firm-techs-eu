@@ -157,11 +157,15 @@ high-nuclear:   # committed series
         Link: &nuclear_links
           nuclear:   # new build from 2040; existing plants are not extendable
             p_nom_max: {2030: 0, 2040: .inf, 2050: .inf}
+          nuclear steam:   # nuclear CHP reactor, same build limit as nuclear
+            p_nom_max: {2030: 0, 2040: .inf, 2050: .inf}
   catf_model:
     cost_overwrites: &high_nuclear_costs
       nuclear:
         investment: 8880   # EUR/kW_e
         lifetime: 40       # financial lifetime, years
+    nuclear_chp:
+      enabled: true
 low-nuclear:    # standardised European fleet with state financing
   sector:
     conventional_generation:
@@ -174,11 +178,15 @@ low-nuclear:    # standardised European fleet with state financing
         Link:
           nuclear:
             p_nom_max: {2030: 0, 2040: .inf, 2050: .inf}
+          nuclear steam:   # nuclear CHP reactor, same build limit as nuclear
+            p_nom_max: {2030: 0, 2040: .inf, 2050: .inf}
   catf_model:
     cost_overwrites: &low_nuclear_costs
       nuclear:
         investment: 6490   # EUR/kW_e
         lifetime: 60       # financial lifetime, years
+    nuclear_chp:
+      enabled: true
 
 # Enhanced geothermal (EGS) from site-level GEOELEC supply curves
 # (scripts/catf_model/build_egs_supply_curves.py), instead of the default Aghahosseini &
