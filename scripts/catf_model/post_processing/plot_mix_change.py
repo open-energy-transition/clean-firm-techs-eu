@@ -13,7 +13,9 @@ storage and grid losses are left out). Each figure has two panels:
 - the supply mix of the reference run (e.g. baseline) per planning horizon,
   with the total supply on top of each bar;
 - for each run in ``catf_model.post_processing.mix_change.runs`` (e.g. the
-  advanced nuclear runs) and planning horizon, the supply minus that of the
+  advanced-technology runs) and planning horizon in
+  ``catf_model.post_processing.mix_change.horizons`` (e.g. 2040 and 2050, when
+  the advanced technologies can be built), the supply minus that of the
   reference run in the same horizon. Increases are stacked above zero,
   decreases below, and the diamond marks the change of the total supply.
 
@@ -65,10 +67,13 @@ def group_supply(summary: pd.DataFrame, carrier: str, runs: list[str]) -> pd.Dat
     return supply.assign(unit=df.unit.iloc[0])
 
 
-def supply_change(supply: pd.DataFrame, reference: str, runs: list[str]) -> pd.DataFrame:
+def supply_change(
+    supply: pd.DataFrame, reference: str, runs: list[str], horizons: list[int]
+) -> pd.DataFrame:
     """Returns the supply of each run minus that of the reference run, per horizon and group."""
     unit = supply.unit.iloc[0]
     values = supply.drop(columns="unit")
+    values = values[values.index.get_level_values("planning_horizon").isin(horizons)]
     change = pd.concat(
         {run: values.loc[run] - values.loc[reference] for run in runs},
         names=["scenario", "planning_horizon"],
@@ -170,6 +175,7 @@ if __name__ == "__main__":
     mix_change = snakemake.params.mix_change
     reference = mix_change["reference"]
     runs = mix_change["runs"]
+    horizons = [int(h) for h in mix_change["horizons"]]
     groups = snakemake.params.groups
     colors = {g: v["color"] for g, v in groups.items()}
     order = [g for g in groups if g != LOSSES] + [LOSSES, OTHER]
@@ -180,7 +186,7 @@ if __name__ == "__main__":
     for carrier, output in zip(mix_change["carriers"], snakemake.output.plots):
         supply = group_supply(summary, carrier, [reference, *runs])
         reference_mix = drop_zero_groups(supply.loc[[reference]])
-        change = drop_zero_groups(supply_change(supply, reference, runs))
+        change = drop_zero_groups(supply_change(supply, reference, runs, horizons))
 
         fig = plot_mix_change(
             reference_mix, change, order, colors, carrier, reference
