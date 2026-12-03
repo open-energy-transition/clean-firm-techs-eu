@@ -41,22 +41,25 @@ def carrier_to_filename(carrier: str) -> str:
 
 
 def node_profiles(
-    p_max_pu: pd.DataFrame, nodes: pd.Series, carrier: str
+    p_max_pu: pd.DataFrame, nodes: pd.Series, build_year: pd.Series, carrier: str
 ) -> pd.DataFrame:
     """
     Returns one capacity factor profile per node, from the generators of one carrier.
 
     Generators of the same node (e.g. built in different years) share one
-    profile; if they differ (e.g. several resource classes), the first one is
-    kept and a warning is logged.
+    profile; if they differ (e.g. several resource classes), the profile of the
+    latest build year, i.e. of the current horizon, is kept and a warning is
+    logged.
     """
-    grouped = p_max_pu.T.groupby(nodes, sort=True)
+    # Latest build year first, so that "first" picks the current horizon
+    order = build_year.sort_values(ascending=False, kind="stable").index
+    grouped = p_max_pu[order].T.groupby(nodes[order], sort=True)
     spread = (grouped.max() - grouped.min()).max(axis=1)
     differing = spread.index[spread > TOLERANCE]
     if not differing.empty:
         logger.warning(
             f"Carrier '{carrier}': generators of one node have different profiles at "
-            f"{list(differing)}; exporting the first generator of each node."
+            f"{list(differing)}; exporting the generator of the latest build year."
         )
     return grouped.first().T
 
@@ -88,7 +91,9 @@ if __name__ == "__main__":
             continue
 
         p_max_pu = n.get_switchable_as_dense("Generator", "p_max_pu", inds=index)
-        profiles = node_profiles(p_max_pu, nodes[index], carrier)
+        profiles = node_profiles(
+            p_max_pu, nodes[index], generators.loc[index, "build_year"], carrier
+        )
 
         filename = carrier_to_filename(carrier)
         profiles.round(DECIMALS).rename_axis(columns="node").to_csv(
