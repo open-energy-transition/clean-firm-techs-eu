@@ -10,8 +10,8 @@ snapshots as rows and nodes (bus ``location``, e.g. ``DE0 0``) as columns, so
 all carriers share the node names. The values are the available output per unit of capacity before
 curtailment. Generators of the same carrier and node built in different years
 share one profile, so each node gets one column. Alongside the capacity
-factors, ``carriers.csv`` lists each carrier with its file name and number of
-nodes.
+factors, ``carriers.csv`` lists each carrier with its file name, number of
+nodes and a note (e.g. that ``solar`` also stands for ``solar rooftop``).
 """
 
 import logging
@@ -28,6 +28,11 @@ DECIMALS = 4
 
 # Tolerance for profiles of one carrier and node to count as identical
 TOLERANCE = 1e-6
+
+# Notes in carriers.csv
+NOTES = {
+    "solar": "solar rooftop is not exported: it has the same profile as solar",
+}
 
 
 def carrier_to_filename(carrier: str) -> str:
@@ -91,10 +96,15 @@ if __name__ == "__main__":
         )
 
         summary.append(
-            {"carrier": carrier, "file": filename, "nodes": profiles.shape[1]}
+            {
+                "carrier": carrier,
+                "file": filename,
+                "nodes": profiles.shape[1],
+                "note": NOTES.get(carrier, ""),
+            }
         )
 
-    pd.DataFrame(summary, columns=["carrier", "file", "nodes"]).to_csv(
+    pd.DataFrame(summary, columns=["carrier", "file", "nodes", "note"]).to_csv(
         output_dir / "carriers.csv", index=False
     )
 

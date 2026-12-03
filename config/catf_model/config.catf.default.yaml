@@ -45,7 +45,6 @@ catf_model:
       - co2 stored
     capacity_factors:
       # Generator carriers whose capacity factors (p_max_pu) are exported per node.
-      # Without "solar rooftop": it has the same profile as "solar".
       carriers:
       - solar
       - solar-hsat
