@@ -494,6 +494,8 @@ high-advanced-all:
   catf_model:
     cost_overwrites:
       <<: [*high_nuclear_costs, *egs_cost_overwrites, *high_hydrogen_costs, *high_ccs_costs, *high_iron_air_costs]
+    nuclear_chp:
+      enabled: true
 low-advanced-all:
   electricity: *iron_air_electricity
   sector:
@@ -510,3 +512,5 @@ low-advanced-all:
   catf_model:
     cost_overwrites:
       <<: [*low_nuclear_costs, *egs_cost_overwrites, *low_hydrogen_costs, *low_ccs_costs, *low_iron_air_costs]
+    nuclear_chp:
+      enabled: true
