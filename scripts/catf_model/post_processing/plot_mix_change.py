@@ -152,12 +152,13 @@ def plot_mix_change(
             f"{carrier} supply change [{unit}]", color=TEXT_SECONDARY, fontsize=9
         )
 
-    # One legend for all panels, in the configured group order, then the net marker
+    # One legend for all panels, then the net marker
     handles = {}
     for ax in axes.values():
         for handle, label in zip(*ax.get_legend_handles_labels()):
             handles.setdefault(label, handle)
-    labels = [g for g in order if g in handles] + [
+    # Groups in reverse configured order, so the legend follows the stack top-down
+    labels = [g for g in order[::-1] if g in handles] + [
         label for label in handles if label not in order
     ]
     fig.legend(
