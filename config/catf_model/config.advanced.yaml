@@ -7,6 +7,8 @@ run:
   - baseline
   - high-nuclear
   - low-nuclear
+  - high-geothermal
+  - low-geothermal
   - high-hydrogen
   - low-hydrogen
   - high-ccs

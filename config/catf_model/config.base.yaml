@@ -21,6 +21,9 @@ run:
     - custom_costs
     # Built per run from catf_model.nuclear.lifetime_extension
     - powerplants_nuclear_lifetime
+    # Built for each EGS scenario (high/low), with its log and benchmark
+    - egs_
+    - build_egs_potentials
 
 planning_horizons: [2030, 2040, 2050]
 
@@ -74,6 +77,7 @@ sector:
   dac: false
   SMR_cc: false
   coal_cc: false
+  ccgt_cc: false
   allam_cycle_gas: false
   biomass_to_liquid_cc: false
   biogas_upgrading_cc: false
@@ -110,17 +114,6 @@ electricity:
     # Long-duration electricity storage (iron-air, vanadium, compressed air) excluded
     StorageUnit: []
   transmission_limit: v1.0
-
-# Without nuclear: it is modelled as links in the sector model
-pypsa_eur:
-  Generator:
-  - onwind
-  - offwind-ac
-  - offwind-dc
-  - offwind-float
-  - solar-hsat
-  - solar
-  - ror
 
 # Last grouping year 2025 instead of 2030: plants commissioned after 2025 are
 # added by catf_model add_planned_capacities as separate fixed links, instead
@@ -209,6 +202,18 @@ catf_model:
   # (advanced-technology scenarios, set in scenarios.yaml) apply: advanced
   # technologies have the same costs in 2040 and 2050.
   cost_overwrite_years: [2040, 2050]
+
+  nuclear_chp:
+    enabled: false
+    parameters:
+      c_v: 0.167  # loss factor - fraction of power loss per additional unit of heat produced
+      # maximum heat output as a share of the reactor thermal output (steam used),
+      # in every hour; sets the backpressure coefficient c_b = eta_e / max_heat_share - c_v
+      max_heat_share: 0.2
+      # overnight investment of the heat extraction in EUR/kW_th of heat output,
+      # annualised with the nuclear lifetime and discount rate (no FOM); paid only
+      # on the heat extraction capacity the model builds (optional per reactor)
+      heat_link_capital_cost: 750
 
 data:
   # technology-data v0.16.0 fixes the nuclear fuel price (PR #291: 2.80 instead

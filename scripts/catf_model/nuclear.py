@@ -27,7 +27,8 @@ def set_nuclear_availability(
     """
     Set p_max_pu of nuclear links from historical availability or for new builds.
     """
-    links = n.links.index[n.links.carrier == "nuclear"]
+    # Nuclear CHP reactors ("nuclear steam") feed a steam bus instead of the AC bus
+    links = n.links.index[n.links.carrier.isin(["nuclear", "nuclear steam"])]
     if links.empty:
         return
 
@@ -36,7 +37,10 @@ def set_nuclear_availability(
     first, last = availability_years
     eaf = eaf.loc[:, first:last].mean(axis=1)
 
-    country = n.links.loc[links, "bus1"].map(n.buses.country)
+    # Steam buses have no country, so resolve it through their AC bus location
+    bus1 = n.links.loc[links, "bus1"]
+    location = bus1.map(n.buses.location).replace("", pd.NA).fillna(bus1)
+    country = location.map(n.buses.country)
     p_max_pu = country.map(eaf).fillna(eaf.mean())
 
     # Built after the availability years: planned, extendable and earlier-horizon builds

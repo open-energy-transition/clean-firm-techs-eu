@@ -100,9 +100,15 @@ catf_model:
           Existing & planned nuclear:
             color: "#ff8c00"
             carriers: [nuclear]
-          Advanced nuclear:   # new build, see advanced_carriers
+          # New build (see advanced_carriers) and nuclear CHP
+          # (catf_model.nuclear_chp: reactor, turbine power and district heat)
+          Advanced nuclear CHP:
             color: "#ffb870"
-            carriers: [advanced nuclear]
+            carriers: [advanced nuclear, nuclear steam, nuclear electricity, nuclear heat]
+          # EGS (sector.enhanced_geothermal): ORC power and district heat
+          Enhanced geothermal:
+            color: "#ba91b1"
+            carriers: [geothermal organic rankine cycle, geothermal district heat]
           Wind:
             color: "#235ebc"
             carriers: [onwind, offwind-ac, offwind-dc, offwind-float]
@@ -124,6 +130,9 @@ catf_model:
           CHP CC:   # advanced: gas and biomass CHPs with carbon capture
             color: "#86c5bd"
             carriers: [urban central gas CHP CC, urban central solid biomass CHP CC]
+          Gas power CC:   # advanced: carbon capture
+            color: "#5b8c7d"
+            carriers: [CCGT CC]
           Biomass CHP:
             color: "#baa741"
             carriers: [urban central solid biomass CHP]
@@ -228,6 +237,8 @@ catf_model:
       order:
       - Existing & planned nuclear
       - Advanced nuclear
+      - Advanced nuclear CHP
+      - Enhanced geothermal
       - Coal & lignite
       - Biomass CHP
       - Gas CHP
@@ -236,6 +247,7 @@ catf_model:
       - Wind
       - Solar
       - Gas power
+      - Gas power CC
       - Fuel cells
       - Oil
       - Storage & grid losses
@@ -290,9 +302,16 @@ catf_model:
         Existing & planned nuclear:
           color: "#ff8c00"
           carriers: [nuclear]
-        Advanced nuclear:   # new build, see advanced_carriers
+        # New build (see advanced_carriers) and nuclear CHP
+        # (catf_model.nuclear_chp: reactor, turbine power and district heat)
+        Advanced nuclear CHP:
           color: "#ffb870"
-          carriers: [advanced nuclear]
+          carriers: [advanced nuclear, nuclear steam, nuclear electricity, nuclear heat]
+        # EGS (sector.enhanced_geothermal): wells (geothermal heat links, incl.
+        # the reservoir if flexible), ORC and district heat connection
+        Enhanced geothermal:
+          color: "#ba91b1"
+          carriers: [geothermal heat, geothermal organic rankine cycle, geothermal district heat]
         Onshore wind:
           color: "#235ebc"
           carriers: [onwind]
@@ -323,6 +342,9 @@ catf_model:
         CHP CC:   # advanced: gas and biomass CHPs with carbon capture
           color: "#86c5bd"
           carriers: [urban central gas CHP CC, urban central solid biomass CHP CC]
+        Gas power CC:   # advanced: carbon capture
+          color: "#5b8c7d"
+          carriers: [CCGT CC]
         Biomass CHP:
           color: "#baa741"
           carriers: [urban central solid biomass CHP]
@@ -429,12 +451,15 @@ catf_model:
         Existing & planned nuclear:
           color: "#ff8c00"
           groups: [Existing & planned nuclear]
-        Advanced nuclear:
+        Advanced nuclear CHP:
           color: "#ffb870"
-          groups: [Advanced nuclear]
+          groups: [Advanced nuclear CHP]
         Uranium supply:
           color: "#b35c00"
           groups: [Uranium supply]
+        Enhanced geothermal:
+          color: "#ba91b1"
+          groups: [Enhanced geothermal]
         Wind:
           color: "#235ebc"
           groups: [Onshore wind, Offshore wind]
@@ -473,7 +498,7 @@ catf_model:
         # Plants with carbon capture (incl. the plant itself), DAC and CO2 storage
         CCS & DAC:
           color: "#2f9e94"
-          groups: [CHP CC, SMR CC, Biofuels & biogas CC, DAC & industry CC, CO2 storage]
+          groups: [CHP CC, Gas power CC, SMR CC, Biofuels & biogas CC, DAC & industry CC, CO2 storage]
         Networks:
           color: "#9467bd"
           groups: [Networks]
