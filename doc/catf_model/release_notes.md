@@ -9,6 +9,12 @@
 
 * Add EGS post-processing for the geothermal runs (`catf_model: post_processing: egs`): a map of the electric and district heat capacity per region (`egs_expansion_map.png`) and, by subsurface temperature band of the wells, the supply (`egs_temperature_bands.png`), the supply curve with the part built (`egs_supply_curve.png`) and a map of the built wells (`egs_temperature_map.png`), from the CSVs of rule `export_egs_capacities`.
 
+* Add the advanced scenarios `high-advanced-all` / `low-advanced-all`, combining all advanced technologies with their high / low cost cases ([#86](https://github.com/open-energy-transition/clean-firm-techs-eu/pull/86)).
+
+* Export the capacity factors (`p_max_pu`) of solar, onshore and offshore wind technologies per node and snapshot (`csvs/capacity_factors/{horizon}/`, one CSV per carrier), set in `catf_model.post_processing.capacity_factors.carriers` ([#81](https://github.com/open-energy-transition/clean-firm-techs-eu/pull/81)).
+
+* Add nuclear CHP for district heating to the `high-nuclear` and `low-nuclear` scenarios from 2040 (`catf_model: nuclear_chp`). Every 6 MW_th of heat costs 1 MW_e, and heat is capped at 20% of the reactor thermal output by a backpressure constraint in `data/custom_extra_functionality.py`; heat extraction is optional ([#76](https://github.com/open-energy-transition/clean-firm-techs-eu/pull/76)).
+
 * Add new data source for "Enhanced Geothermal Systems" supply curves. Modify implementation to account for the new data format and assumptions. Add 2 advanced scenarios `low-geothermal` and `high-geothermal` with EGS expansion allowed from 2040 ([#75](https://github.com/open-energy-transition/clean-firm-techs-eu/pull/75)).
 
 * Fix to rename `retrieve_cost_data` rule to `retrieve_costs` based on upstream name changes ([#82](https://github.com/open-energy-transition/clean-firm-techs-eu/pull/82)).
