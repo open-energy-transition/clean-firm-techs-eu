@@ -7,6 +7,8 @@
 <!-- Upcoming Release -->
 <!-- ================= -->
 
+* Add nuclear CHP for district heating to the `high-nuclear` and `low-nuclear` scenarios from 2040 (`catf_model: nuclear_chp`). Every 6 MW_th of heat costs 1 MW_e, and heat is capped at 20% of the reactor thermal output by a backpressure constraint in `data/custom_extra_functionality.py`; heat extraction is optional ([#76](https://github.com/open-energy-transition/clean-firm-techs-eu/pull/76)).
+
 * Add new data source for "Enhanced Geothermal Systems" supply curves. Modify implementation to account for the new data format and assumptions. Add 2 advanced scenarios `low-geothermal` and `high-geothermal` with EGS expansion allowed from 2040 ([#75](https://github.com/open-energy-transition/clean-firm-techs-eu/pull/75)).
 
 * Fix to rename `retrieve_cost_data` rule to `retrieve_costs` based on upstream name changes ([#82](https://github.com/open-energy-transition/clean-firm-techs-eu/pull/82)).
