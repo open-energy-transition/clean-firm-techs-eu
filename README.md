@@ -66,6 +66,7 @@ Each scenario makes one advanced technology buildable from 2040 and sets its hig
 | `low-ccs` | Carbon capture: DAC at PyPSA 2040 investment, other capture PyPSA 2040 investment -20% |
 | `high-iron-air` | Iron-air storage (100 hours): PyPSA 2025 investment (~3160 EUR/kW) |
 | `low-iron-air` | Iron-air storage (100 hours): PyPSA 2040 investment (~1400 EUR/kW) |
+| `high-advanced-all` / `low-advanced-all` | All advanced technologies above together, each with its high / low cost case |
 
 New-build nuclear is not available in the baseline; the PyPSA default cost is 10806 EUR/kW with a 40-year lifetime. Planned plants (e.g. Hinkley Point C) are not new build: in all runs they are added as separate fixed links (`<bus> <carrier> planned-<horizon>`) with the default costs and their own decommissioning date. In all runs, existing and planned nuclear plants run for 80 years from commissioning (`catf_model: nuclear: lifetime_extension`), even where their decommissioning date is earlier; plants already closed before 2024 stay closed. In all runs, existing and new-build nuclear are links from the uranium bus, which is supplied at the uranium fuel cost.
 
