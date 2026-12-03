@@ -7,6 +7,8 @@
 <!-- Upcoming Release -->
 <!-- ================= -->
 
+* Add plots of the electricity and heat supply mix of the baseline and its change in the advanced-technology runs per planning horizon (`catf_model: post_processing: mix_change`) ([#85](https://github.com/open-energy-transition/clean-firm-techs-eu/pull/85)).
+
 * Add the advanced scenarios `high-advanced-all` / `low-advanced-all`, combining all advanced technologies with their high / low cost cases ([#86](https://github.com/open-energy-transition/clean-firm-techs-eu/pull/86)).
 
 * Export the capacity factors (`p_max_pu`) of solar, onshore and offshore wind technologies per node and snapshot (`csvs/capacity_factors/{horizon}/`, one CSV per carrier), set in `catf_model.post_processing.capacity_factors.carriers` ([#81](https://github.com/open-energy-transition/clean-firm-techs-eu/pull/81)).
