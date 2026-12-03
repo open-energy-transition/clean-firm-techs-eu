@@ -269,7 +269,8 @@ high-geothermal:
         snap_distance_km: 10            # snap coastal cells to a region within this distance
   adjustments:
     sector:
-      factor: &egs_factor   # factor, not absolute, to keep the supply-curve potential per step
+      # Factor, not absolute, to keep the supply-curve potential per step
+      factor: &egs_factor
         Link:
           geothermal heat:   # EGS wells: new build from 2040
             p_nom_max: {2030: 0, 2040: 1, 2050: 1}
@@ -505,6 +506,7 @@ high-advanced-all:
           <<: [*nuclear_links, *hydrogen_links, *ccs_links]
       factor: *egs_factor
   catf_model:
+    reuse_solved: *reuse_2030
     cost_overwrites:
       <<: [*high_nuclear_costs, *egs_cost_overwrites, *high_hydrogen_costs, *high_ccs_costs, *high_iron_air_costs]
     nuclear_chp:
@@ -523,6 +525,7 @@ low-advanced-all:
           <<: [*nuclear_links, *hydrogen_links, *ccs_links]
       factor: *egs_factor
   catf_model:
+    reuse_solved: *reuse_2030
     cost_overwrites:
       <<: [*low_nuclear_costs, *egs_cost_overwrites, *low_hydrogen_costs, *low_ccs_costs, *low_iron_air_costs]
     nuclear_chp:
