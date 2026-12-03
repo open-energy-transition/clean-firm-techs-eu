@@ -7,6 +7,8 @@
 <!-- Upcoming Release -->
 <!-- ================= -->
 
+* The advanced scenarios reuse the solved 2030 network of the baseline instead of solving 2030 again (`catf_model: reuse_solved` in `scenarios.yaml`, rule `reuse_solved_network`), as their technologies are only buildable from 2040 ([#84](https://github.com/open-energy-transition/clean-firm-techs-eu/pull/84)).
+
 * Add new data source for "Enhanced Geothermal Systems" supply curves. Modify implementation to account for the new data format and assumptions. Add 2 advanced scenarios `low-geothermal` and `high-geothermal` with EGS expansion allowed from 2040 ([#75](https://github.com/open-energy-transition/clean-firm-techs-eu/pull/75)).
 
 * Fix to rename `retrieve_cost_data` rule to `retrieve_costs` based on upstream name changes ([#82](https://github.com/open-energy-transition/clean-firm-techs-eu/pull/82)).
