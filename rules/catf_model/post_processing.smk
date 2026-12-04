@@ -570,6 +570,122 @@ rule plot_transmission_expansion_map:
         scripts("catf_model/post_processing/plot_transmission_expansion_map.py")
 
 
+CATF_EGS = config["catf_model"]["post_processing"]["egs"]
+
+
+rule export_egs_capacities:
+    """Exports the enhanced geothermal (EGS) electric and district heat capacity per region, and the well capacity and supply per region and temperature band, of a solved network (runs with EGS only)."""
+    input:
+        network=RESULTS + "networks/solved_{horizon}.nc",
+        # Mean temperature per supply-curve step
+        potentials=resources("egs_potentials.csv"),
+    output:
+        capacities=RESULTS + "csvs/egs_capacities/{horizon}.csv",
+        temperatures=RESULTS + "csvs/egs_capacities/temperatures_{horizon}.csv",
+    log:
+        RESULTS + "logs/export_egs_capacities_{horizon}.log",
+    benchmark:
+        (RESULTS + "benchmarks/export_egs_capacities_{horizon}")
+    threads: 1
+    resources:
+        mem_mb=4000,
+    params:
+        temperature_bands=CATF_EGS["temperature_bands"],
+    script:
+        scripts("catf_model/post_processing/export_egs_capacities.py")
+
+
+rule plot_egs_expansion_map:
+    """Plots maps of the EGS capacity per region of the runs with EGS (e.g. high-geothermal, low-geothermal), per planning horizon."""
+    input:
+        # Ordered by run, then horizon, as the script expects
+        capacities=expand(
+            RESULTS + "csvs/egs_capacities/{horizon}.csv",
+            run=CATF_EGS["runs"],
+            horizon=config["planning_horizons"],
+        ),
+        regions=resources("onshore_regions.geojson"),
+    output:
+        CATF_COMPARISON + "plots/egs_expansion_map.png",
+    log:
+        CATF_COMPARISON + "logs/plot_egs_expansion_map.log",
+    threads: 1
+    resources:
+        mem_mb=4000,
+    params:
+        runs=CATF_EGS["runs"],
+        planning_horizons=config["planning_horizons"],
+        colors=CATF_EGS["colors"],
+        plotting=config_provider("plotting"),
+    script:
+        scripts("catf_model/post_processing/plot_egs_expansion_map.py")
+
+
+rule plot_egs_temperature_bands:
+    """Plots the EGS electricity and district heat supply of the runs with EGS per reservoir temperature band, per planning horizon."""
+    input:
+        # Ordered by run, then horizon, as the script expects
+        temperatures=expand(
+            RESULTS + "csvs/egs_capacities/temperatures_{horizon}.csv",
+            run=CATF_EGS["runs"],
+            horizon=config["planning_horizons"],
+        ),
+    output:
+        plot=CATF_COMPARISON + "plots/egs_temperature_bands.png",
+        csv=CATF_COMPARISON + "egs_temperature_bands.csv",
+    log:
+        CATF_COMPARISON + "logs/plot_egs_temperature_bands.log",
+    threads: 1
+    resources:
+        mem_mb=2000,
+    params:
+        runs=CATF_EGS["runs"],
+        planning_horizons=config["planning_horizons"],
+        temperature_bands=CATF_EGS["temperature_bands"],
+    script:
+        scripts("catf_model/post_processing/plot_egs_temperature_bands.py")
+
+
+rule plot_egs_supply_curve:
+    """Plots the EGS supply curve of the runs with EGS, coloured by subsurface temperature, with the part built, per planning horizon."""
+    input:
+        temperatures=rules.plot_egs_temperature_bands.input.temperatures,
+    output:
+        CATF_COMPARISON + "plots/egs_supply_curve.png",
+    log:
+        CATF_COMPARISON + "logs/plot_egs_supply_curve.log",
+    threads: 1
+    resources:
+        mem_mb=2000,
+    params:
+        runs=CATF_EGS["runs"],
+        planning_horizons=config["planning_horizons"],
+        temperature_bands=CATF_EGS["temperature_bands"],
+    script:
+        scripts("catf_model/post_processing/plot_egs_supply_curve.py")
+
+
+rule plot_egs_temperature_map:
+    """Plots maps of the built EGS well capacity per region of the runs with EGS, split by subsurface temperature band, per planning horizon."""
+    input:
+        temperatures=rules.plot_egs_temperature_bands.input.temperatures,
+        regions=resources("onshore_regions.geojson"),
+    output:
+        CATF_COMPARISON + "plots/egs_temperature_map.png",
+    log:
+        CATF_COMPARISON + "logs/plot_egs_temperature_map.log",
+    threads: 1
+    resources:
+        mem_mb=4000,
+    params:
+        runs=CATF_EGS["runs"],
+        planning_horizons=config["planning_horizons"],
+        temperature_bands=CATF_EGS["temperature_bands"],
+        plotting=config_provider("plotting"),
+    script:
+        scripts("catf_model/post_processing/plot_egs_temperature_map.py")
+
+
 rule plot_sensitivity:
     """Plots the change in system costs, Capex, Opex and CO2 emissions of the low and high runs against a reference run per planning horizon."""
     input:
@@ -606,11 +722,27 @@ rule catf_post_processing:
             if set(CATF_TRANSMISSION_RUNS) <= set(CATF_RUNS)
             else []
         ),
+        # Only for scenario sets with the EGS runs (e.g. advanced)
+        (
+            [
+                rules.plot_egs_expansion_map.output,
+                rules.plot_egs_temperature_bands.output,
+                rules.plot_egs_supply_curve.output,
+                rules.plot_egs_temperature_map.output,
+            ]
+            if set(CATF_EGS["runs"]) <= set(CATF_RUNS)
+            else []
+        ),
         rules.plot_energy_balances.output,
-        # Only for scenario sets with low and high pairs
+        # Only for scenario sets with a low and high pair whose runs are both in run.name
         (
             rules.plot_sensitivity.output
-            if config["catf_model"]["post_processing"]["sensitivity"]["pairs"]
+            if any(
+                set(pair) <= set(CATF_RUNS)
+                for pair in config["catf_model"]["post_processing"]["sensitivity"][
+                    "pairs"
+                ].values()
+            )
             else []
         ),
         rules.export_all_marginal_prices.input,

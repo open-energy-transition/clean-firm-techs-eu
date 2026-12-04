@@ -26,6 +26,27 @@ catf_model:
       colors:
         AC: "#70af1d"
         DC: "#8a1caf"
+    # EGS expansion map: electric (ORC) and district heat capacity per region of
+    # the runs with EGS. Made by catf_post_processing only if all runs are in
+    # run.name (e.g. the advanced set).
+    egs:
+      runs: [high-geothermal, low-geothermal]
+      # Pie slices: built in earlier horizons (existing, lighter) and new in the
+      # horizon (darker)
+      colors:
+        electricity:
+          existing: "#d4bccf"
+          new: "#8a5f82"
+        district_heat:
+          existing: "#f5c4ab"
+          new: "#c4501f"
+      # Bands of the mean reservoir temperature of the supply-curve steps
+      # (temp_c_mean of the EGS potentials), in °C: below the first edge, between
+      # edges, and at or above the last. One color per band, coldest first.
+      temperature_bands:
+        edges: [175, 200, 225]
+        # Hue and lightness both change from band to band (amber -> purple)
+        colors: ["#f5b700", "#f0731f", "#c62d42", "#5b1a6e"]
     marginal_prices:
       # Bus carriers to export, or "all" for every bus carrier in the network
       carriers:

@@ -26,6 +26,7 @@ catf_model:
     sensitivity:
       pairs:
         New-build nuclear costs: [low-nuclear, high-nuclear]
+        Enhanced geothermal costs: [low-geothermal, high-geothermal]
         Hydrogen (electrolysis, fuel cells) costs: [low-hydrogen, high-hydrogen]
         Carbon capture (CCS, DAC) costs: [low-ccs, high-ccs]
         Iron-air storage costs: [low-iron-air, high-iron-air]
