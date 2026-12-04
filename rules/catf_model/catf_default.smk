@@ -16,4 +16,5 @@ for _overrides in [config, *scenarios.values()]:
 
 include: "cost_sensitivity.smk"
 include: "nuclear.smk"
+include: "reuse_solved.smk"
 include: "post_processing.smk"
