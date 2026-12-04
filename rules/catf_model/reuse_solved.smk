@@ -6,7 +6,6 @@
 # of solving them again (scenarios.yaml: catf_model: reuse_solved), e.g. the
 # advanced scenarios, whose 2030 is the same as the baseline's. Later horizons
 # then start from the copied network, as from their own.
-import os
 import re
 
 CATF_REUSE = {
@@ -52,11 +51,9 @@ if CATF_REUSE:
             horizon="|".join(str(h) for h in next(iter(_horizons))),
         localrule: True
         run:
-            # Hard link to save disk space, copy if the file system does not
-            # support it
-            try:
-                os.link(input[0], output[0])
-            except OSError:
-                copyfile(input[0], output[0])
+            # Copy, not hard link: Snakemake updates the mtime of outputs after a
+            # job, which through a hard link would also change the source run's
+            # file and make everything downstream of it rerun
+            copyfile(input[0], output[0])
 
     ruleorder: reuse_solved_network > solve_network
