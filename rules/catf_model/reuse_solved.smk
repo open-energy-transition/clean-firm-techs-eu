@@ -51,9 +51,8 @@ if CATF_REUSE:
             horizon="|".join(str(h) for h in next(iter(_horizons))),
         localrule: True
         run:
-            # Copy, not hard link: Snakemake updates the mtime of outputs after a
-            # job, which through a hard link would also change the source run's
-            # file and make everything downstream of it rerun
+            # Copy, not hard link: a link shares the source's mtime, so Snakemake
+            # touching the output would make the source run's later horizons rerun
             copyfile(input[0], output[0])
 
     ruleorder: reuse_solved_network > solve_network
