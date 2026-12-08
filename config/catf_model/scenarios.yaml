@@ -139,6 +139,23 @@ transmission-volume-1.25: # transmission expansion limit of 1.25x / 1.56x / 1.95
   electricity:
     transmission_limit: v1.25
 
+# Price of the CO2 load sink, i.e. the ceiling of the CO2 price (baseline: 1000
+# EUR/tCO2). Emissions above the cap are absorbed by the sink at this price, so
+# a lower price relaxes the 2040 and 2050 caps; 2030 (CO2 price ~50 EUR/tCO2)
+# is not affected.
+co2-sink-500:
+  solving:
+    options:
+      load_sinks:
+        carriers:
+          co2: 500   # EUR/tCO2
+co2-sink-100:   # about today's EU ETS price
+  solving:
+    options:
+      load_sinks:
+        carriers:
+          co2: 100   # EUR/tCO2
+
 # --- Advanced technologies: buildable from 2040, absolute costs in 2040 and 2050 ---
 # Costs in catf_model.cost_overwrites apply in catf_model.cost_overwrite_years,
 # in technology-data units. Each technology is made buildable with a potential
