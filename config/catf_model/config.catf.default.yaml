@@ -48,6 +48,27 @@ catf_model:
       # Horizons of the change panel (advanced technologies are built from 2040)
       horizons: [2040, 2050]
       carriers: [Electricity, Heat]
+    # EGS expansion map: electric (ORC) and district heat capacity per region of
+    # the runs with EGS. Made by catf_post_processing only if all runs are in
+    # run.name (e.g. the advanced set).
+    egs:
+      runs: [high-geothermal, low-geothermal]
+      # Pie slices: built in earlier horizons (existing, lighter) and new in the
+      # horizon (darker)
+      colors:
+        electricity:
+          existing: "#d4bccf"
+          new: "#8a5f82"
+        district_heat:
+          existing: "#f5c4ab"
+          new: "#c4501f"
+      # Bands of the mean reservoir temperature of the supply-curve steps
+      # (temp_c_mean of the EGS potentials), in °C: below the first edge, between
+      # edges, and at or above the last. One color per band, coldest first.
+      temperature_bands:
+        edges: [175, 200, 225]
+        # Hue and lightness both change from band to band (amber -> purple)
+        colors: ["#f5b700", "#f0731f", "#c62d42", "#5b1a6e"]
     marginal_prices:
       # Bus carriers to export, or "all" for every bus carrier in the network
       carriers:
@@ -65,6 +86,15 @@ catf_model:
       - NH3
       - co2
       - co2 stored
+    capacity_factors:
+      # Generator carriers whose capacity factors (p_max_pu) are exported per node.
+      carriers:
+      - solar
+      - solar-hsat
+      - onwind
+      - offwind-ac
+      - offwind-dc
+      - offwind-float
     energy_balances:
       developer:
         # Bus carriers to plot, or "all" for every bus carrier in the network
@@ -113,9 +143,11 @@ catf_model:
           Existing & planned nuclear:
             color: "#ff8c00"
             carriers: [nuclear]
-          Advanced nuclear:   # new build, see advanced_carriers
+          # New build (see advanced_carriers) and nuclear CHP
+          # (catf_model.nuclear_chp: reactor, turbine power and district heat)
+          Advanced nuclear CHP:
             color: "#ffb870"
-            carriers: [advanced nuclear]
+            carriers: [advanced nuclear, nuclear steam, nuclear electricity, nuclear heat]
           # EGS (sector.enhanced_geothermal): ORC power and district heat
           Enhanced geothermal:
             color: "#ba91b1"
@@ -247,8 +279,9 @@ catf_model:
       # not listed follow in the order of the groups.
       order:
       - Existing & planned nuclear
-      - Enhanced geothermal
       - Advanced nuclear
+      - Advanced nuclear CHP
+      - Enhanced geothermal
       - Coal & lignite
       - Biomass CHP
       - Gas CHP
@@ -312,9 +345,11 @@ catf_model:
         Existing & planned nuclear:
           color: "#ff8c00"
           carriers: [nuclear]
-        Advanced nuclear:   # new build, see advanced_carriers
+        # New build (see advanced_carriers) and nuclear CHP
+        # (catf_model.nuclear_chp: reactor, turbine power and district heat)
+        Advanced nuclear CHP:
           color: "#ffb870"
-          carriers: [advanced nuclear]
+          carriers: [advanced nuclear, nuclear steam, nuclear electricity, nuclear heat]
         # EGS (sector.enhanced_geothermal): wells (geothermal heat links, incl.
         # the reservoir if flexible), ORC and district heat connection
         Enhanced geothermal:
@@ -459,9 +494,9 @@ catf_model:
         Existing & planned nuclear:
           color: "#ff8c00"
           groups: [Existing & planned nuclear]
-        Advanced nuclear:
+        Advanced nuclear CHP:
           color: "#ffb870"
-          groups: [Advanced nuclear]
+          groups: [Advanced nuclear CHP]
         Uranium supply:
           color: "#b35c00"
           groups: [Uranium supply]
