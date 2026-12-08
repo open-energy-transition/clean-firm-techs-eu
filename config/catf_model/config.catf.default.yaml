@@ -45,6 +45,8 @@ catf_model:
       - low-ccs
       - high-iron-air
       - low-iron-air
+      - high-advanced-all
+      - low-advanced-all
       # Horizons of the change panel (advanced technologies are built from 2040)
       horizons: [2040, 2050]
       carriers: [Electricity, Heat]
