@@ -26,10 +26,12 @@ catf_model:
       colors:
         AC: "#70af1d"
         DC: "#8a1caf"
-    # Supply mix change plot: electricity and heat supply of the runs minus the
-    # reference run, per planning horizon. Made by catf_post_processing only if
-    # the reference and all runs are in run.name (e.g. the advanced set).
-    # Carriers are reporting carriers of energy_balances.report.carriers.
+    # Supply and capacity mix change plots: electricity and heat supply
+    # (plot_mix_change) and installed capacity (plot_capacity_change) of the
+    # runs minus the reference run, per planning horizon. Made by
+    # catf_post_processing only if the reference and all runs are in run.name
+    # (e.g. the advanced set). Carriers are reporting carriers of
+    # energy_balances.report.carriers and panels of statistics.panels.
     mix_change:
       reference: baseline
       runs:

@@ -49,10 +49,10 @@ def group_supply(summary: pd.DataFrame, carrier: str, runs: list[str]) -> pd.Dat
     """Returns the supply per run, planning horizon and group, with a ``unit`` column."""
     df = summary[summary.carrier == carrier]
     if df.empty:
-        raise ValueError(f"No energy balance summary rows for {carrier}.")
+        raise ValueError(f"No summary rows for {carrier}.")
     missing = set(runs) - set(df.scenario)
     if missing:
-        raise ValueError(f"Runs not in the energy balance summary: {sorted(missing)}")
+        raise ValueError(f"Runs not in the summary of {carrier}: {sorted(missing)}")
 
     # Supply only: a group's positive balance
     supply = (
@@ -90,12 +90,14 @@ def plot_mix_change(
     colors: dict[str, str],
     carrier: str,
     reference: str,
+    quantity: str = "supply",
 ) -> plt.Figure:
     """
-    Draws the reference supply mix next to the changes of the runs.
+    Draws the reference mix next to the changes of the runs.
 
     The changes are split in two rows with a shared y-axis: the high runs
-    (``high-*``) on top and the low runs (``low-*``) below.
+    (``high-*``) on top and the low runs (``low-*``) below. ``quantity``
+    (e.g. supply, capacity) names the plotted values in titles and axis labels.
     """
     unit = reference_mix.unit.iloc[0]
     scenarios = change.index.get_level_values("scenario")
@@ -125,12 +127,12 @@ def plot_mix_change(
         reference_mix,
         order,
         colors,
-        f"{carrier} supply, {reference}",
+        f"{carrier} {quantity}, {reference}",
         ax=ax_ref,
         legend=False,
     )
     ax_ref.set_ylabel(
-        f"{carrier} supply [{unit}]", color=TEXT_SECONDARY, fontsize=9
+        f"{carrier} {quantity} [{unit}]", color=TEXT_SECONDARY, fontsize=9
     )
 
     for row, table in rows.items():
@@ -149,7 +151,7 @@ def plot_mix_change(
             legend=False,
         )
         ax.set_ylabel(
-            f"{carrier} supply change [{unit}]", color=TEXT_SECONDARY, fontsize=9
+            f"{carrier} {quantity} change [{unit}]", color=TEXT_SECONDARY, fontsize=9
         )
 
     # One legend for all panels, then the net marker
