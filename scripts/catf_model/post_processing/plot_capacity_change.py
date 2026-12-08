@@ -97,7 +97,15 @@ if __name__ == "__main__":
             to_long(change, carrier, "change"),
         ]
 
-    columns = ["carrier", "kind", "scenario", "planning_horizon", "group", "value", "unit"]
+    columns = [
+        "carrier",
+        "kind",
+        "scenario",
+        "planning_horizon",
+        "group",
+        "value",
+        "unit",
+    ]
     rows = pd.concat(rows, ignore_index=True)[columns]
     rows.round({"value": 3}).to_csv(snakemake.output.csv, index=False)
     logger.info(f"Exported the capacity mix and its changes to {snakemake.output.csv}.")

@@ -505,9 +505,7 @@ rule plot_mix_change:
     output:
         plots=expand(
             CATF_COMPARISON + "plots/mix_change_{carrier}.png",
-            carrier=[
-                c.lower().replace(" ", "_") for c in CATF_MIX_CHANGE["carriers"]
-            ],
+            carrier=[c.lower().replace(" ", "_") for c in CATF_MIX_CHANGE["carriers"]],
         ),
         csv=CATF_COMPARISON + "mix_change.csv",
     log:
@@ -531,9 +529,7 @@ rule plot_capacity_change:
     output:
         plots=expand(
             CATF_COMPARISON + "plots/capacity_change_{carrier}.png",
-            carrier=[
-                c.lower().replace(" ", "_") for c in CATF_MIX_CHANGE["carriers"]
-            ],
+            carrier=[c.lower().replace(" ", "_") for c in CATF_MIX_CHANGE["carriers"]],
         ),
         csv=CATF_COMPARISON + "capacity_change.csv",
     log:

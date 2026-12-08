@@ -106,7 +106,8 @@ def plot_mix_change(
         "low": change[scenarios.str.startswith("low-")],
     }
     other = sorted(
-        set(scenarios) - set(rows["high"].index.unique("scenario"))
+        set(scenarios)
+        - set(rows["high"].index.unique("scenario"))
         - set(rows["low"].index.unique("scenario"))
     )
     if other:
@@ -217,9 +218,7 @@ if __name__ == "__main__":
         reference_mix = drop_zero_groups(supply.loc[[reference]])
         change = drop_zero_groups(supply_change(supply, reference, runs, horizons))
 
-        fig = plot_mix_change(
-            reference_mix, change, order, colors, carrier, reference
-        )
+        fig = plot_mix_change(reference_mix, change, order, colors, carrier, reference)
         fig.savefig(output, dpi=200, bbox_inches="tight")
         plt.close(fig)
         logger.info(
@@ -231,7 +230,15 @@ if __name__ == "__main__":
             to_long(change, carrier, "change"),
         ]
 
-    columns = ["carrier", "kind", "scenario", "planning_horizon", "group", "value", "unit"]
+    columns = [
+        "carrier",
+        "kind",
+        "scenario",
+        "planning_horizon",
+        "group",
+        "value",
+        "unit",
+    ]
     rows = pd.concat(rows, ignore_index=True)[columns]
     rows.round({"value": 3}).to_csv(snakemake.output.csv, index=False)
     logger.info(f"Exported the supply mix and its changes to {snakemake.output.csv}.")
