@@ -159,7 +159,10 @@ co2-sink-100:   # about today's EU ETS price
 # --- Advanced technologies: buildable from 2040, absolute costs in 2040 and 2050 ---
 # Costs in catf_model.cost_overwrites apply in catf_model.cost_overwrite_years,
 # in technology-data units. Each technology is made buildable with a potential
-# of zero in 2030 (adjustments per planning horizon).
+# of zero in 2030 (adjustments per planning horizon). Their 2030 is therefore the
+# same as the baseline's, so they reuse its solved network
+# (catf_model.reuse_solved, rules/catf_model/reuse_solved.smk). Remove it from a
+# run that changes 2030.
 
 # New-build nuclear, CATF nuclear team (2025 EUR). PyPSA: 10806 EUR/kW, 40 years
 high-nuclear:   # committed series
@@ -177,6 +180,7 @@ high-nuclear:   # committed series
           nuclear steam:   # nuclear CHP reactor, same build limit as nuclear
             p_nom_max: {2030: 0, 2040: .inf, 2050: .inf}
   catf_model:
+    reuse_solved: &reuse_2030 {run: baseline, horizons: [2030]}
     cost_overwrites: &high_nuclear_costs
       nuclear:
         investment: 8880   # EUR/kW_e
@@ -198,6 +202,7 @@ low-nuclear:    # standardised European fleet with state financing
           nuclear steam:   # nuclear CHP reactor, same build limit as nuclear
             p_nom_max: {2030: 0, 2040: .inf, 2050: .inf}
   catf_model:
+    reuse_solved: *reuse_2030
     cost_overwrites: &low_nuclear_costs
       nuclear:
         investment: 6490   # EUR/kW_e
@@ -287,6 +292,7 @@ high-geothermal:
           geothermal heat:   # EGS wells: new build from 2040
             p_nom_max: {2030: 0, 2040: 1, 2050: 1}
   catf_model:
+    reuse_solved: *reuse_2030
     cost_overwrites: &egs_cost_overwrites
       geothermal:              # EGS wells
         lifetime: 30           # financial lifetime, years
@@ -309,6 +315,7 @@ low-geothermal:
           geothermal heat:
             p_nom_max: {2030: 0, 2040: 1, 2050: 1}
   catf_model:
+    reuse_solved: *reuse_2030
     cost_overwrites: *egs_cost_overwrites
 # Advanced clean hydrogen: electrolysis and fuel cells (not in the baseline).
 # Costs and electrolysis efficiency of PyPSA 2040 in 2040 and 2050.
@@ -325,6 +332,7 @@ high-hydrogen:   # PyPSA 2040: defaults seem realistic/conservative through 2050
           H2 Fuel Cell:
             p_nom_max: {2030: 0, 2040: .inf, 2050: .inf}
   catf_model:
+    reuse_solved: *reuse_2030
     cost_overwrites: &high_hydrogen_costs
       electrolysis:
         investment: 1508.8015   # EUR/kW_e, PyPSA 2040
@@ -344,6 +352,7 @@ low-hydrogen:    # PyPSA 2040 investment -40%, closer to Chinese costs
           H2 Fuel Cell:
             p_nom_max: {2030: 0, 2040: .inf, 2050: .inf}
   catf_model:
+    reuse_solved: *reuse_2030
     cost_overwrites: &low_hydrogen_costs
       electrolysis:
         investment: 905.2809    # EUR/kW_e, 0.6x PyPSA 2040 (1508.8015)
@@ -398,6 +407,7 @@ high-ccs:   # DAC: PyPSA 2025; other CCS: 1.25x PyPSA 2040
           process emissions CC:
             p_nom_max: {2030: 0, 2040: .inf, 2050: .inf}
   catf_model:
+    reuse_solved: *reuse_2030
     cost_overwrites: &high_ccs_costs
       direct air capture:
         investment: 8801342.208    # EUR/(tCO2/h), PyPSA 2025
@@ -451,6 +461,7 @@ low-ccs:    # DAC: PyPSA 2040; other CCS: 0.8x PyPSA 2040
           process emissions CC:
             p_nom_max: {2030: 0, 2040: .inf, 2050: .inf}
   catf_model:
+    reuse_solved: *reuse_2030
     cost_overwrites: &low_ccs_costs
       direct air capture:
         investment: 6286673.0057   # EUR/(tCO2/h), PyPSA 2040
@@ -476,6 +487,7 @@ high-iron-air:   # PyPSA 2025 (~3160 EUR/kW)
           iron-air:
             p_nom_max: {2030: 0, 2040: .inf, 2050: .inf}
   catf_model:
+    reuse_solved: *reuse_2030
     cost_overwrites: &high_iron_air_costs
       iron-air battery:
         investment: 31.6021   # EUR/kWh, PyPSA 2025
@@ -490,6 +502,7 @@ low-iron-air:    # PyPSA 2040 (~1400 EUR/kW)
           iron-air:
             p_nom_max: {2030: 0, 2040: .inf, 2050: .inf}
   catf_model:
+    reuse_solved: *reuse_2030
     cost_overwrites: &low_iron_air_costs
       iron-air battery:
         investment: 14.0185   # EUR/kWh, PyPSA 2040
@@ -510,6 +523,7 @@ high-advanced-all:
           <<: [*nuclear_links, *hydrogen_links, *ccs_links]
       factor: *egs_factor
   catf_model:
+    reuse_solved: *reuse_2030
     cost_overwrites:
       <<: [*high_nuclear_costs, *egs_cost_overwrites, *high_hydrogen_costs, *high_ccs_costs, *high_iron_air_costs]
     nuclear_chp:
@@ -528,6 +542,7 @@ low-advanced-all:
           <<: [*nuclear_links, *hydrogen_links, *ccs_links]
       factor: *egs_factor
   catf_model:
+    reuse_solved: *reuse_2030
     cost_overwrites:
       <<: [*low_nuclear_costs, *egs_cost_overwrites, *low_hydrogen_costs, *low_ccs_costs, *low_iron_air_costs]
     nuclear_chp:
