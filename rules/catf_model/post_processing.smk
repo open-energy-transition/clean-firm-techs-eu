@@ -710,9 +710,66 @@ rule plot_sensitivity:
         scripts("catf_model/post_processing/plot_sensitivity.py")
 
 
+CATF_MIX_CHANGE = config["catf_model"]["post_processing"]["mix_change"]
+
+
+rule plot_mix_change:
+    """Plots the electricity and heat supply mix of the reference run (e.g. baseline) and its change in the runs (e.g. the advanced-technology runs)."""
+    input:
+        summary=rules.plot_energy_balances.output.csv,
+    output:
+        plots=expand(
+            CATF_COMPARISON + "plots/mix_change_{carrier}.png",
+            carrier=[c.lower().replace(" ", "_") for c in CATF_MIX_CHANGE["carriers"]],
+        ),
+        csv=CATF_COMPARISON + "mix_change.csv",
+    log:
+        CATF_COMPARISON + "logs/plot_mix_change.log",
+    threads: 1
+    resources:
+        mem_mb=2000,
+    params:
+        mix_change=CATF_MIX_CHANGE,
+        groups=config_provider(
+            "catf_model", "post_processing", "energy_balances", "report", "groups"
+        ),
+    script:
+        scripts("catf_model/post_processing/plot_mix_change.py")
+
+
+rule plot_capacity_change:
+    """Plots the electricity and heat capacity mix of the reference run (e.g. baseline) and its change in the runs (e.g. the advanced-technology runs)."""
+    input:
+        summary=rules.export_statistics_summary.output.csv,
+    output:
+        plots=expand(
+            CATF_COMPARISON + "plots/capacity_change_{carrier}.png",
+            carrier=[c.lower().replace(" ", "_") for c in CATF_MIX_CHANGE["carriers"]],
+        ),
+        csv=CATF_COMPARISON + "capacity_change.csv",
+    log:
+        CATF_COMPARISON + "logs/plot_capacity_change.log",
+    threads: 1
+    resources:
+        mem_mb=2000,
+    params:
+        mix_change=CATF_MIX_CHANGE,
+        statistics=config_provider("catf_model", "post_processing", "statistics"),
+        colors=config_provider("catf_model", "post_processing", "colors"),
+    script:
+        scripts("catf_model/post_processing/plot_capacity_change.py")
+
+
 rule catf_post_processing:
     """Collects all CATF post-processing outputs."""
     input:
+        # Only for scenario sets with the runs to compare (e.g. advanced)
+        (
+            [rules.plot_mix_change.output, rules.plot_capacity_change.output]
+            if {CATF_MIX_CHANGE["reference"], *CATF_MIX_CHANGE["runs"]}
+            <= set(CATF_RUNS)
+            else []
+        ),
         # Only for scenario sets with the runs to compare (e.g. sensitivity)
         (
             [
