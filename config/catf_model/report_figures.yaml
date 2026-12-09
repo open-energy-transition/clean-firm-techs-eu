@@ -42,15 +42,18 @@ sensitivity:
     # (#78) and the nuclear split (#73), so their baseline differs from the
     # advanced one; shown is the baseline of the current model version.
     display_reference: advanced:baseline
-    legend: {low: Lower cost or value, high: Higher cost or value}
+    # The ring is always the lower and the square the higher value of the
+    # assumption varied; each heading or row says which values these are
+    legend: {low: Lower value, high: Higher value}
     note: >-
       Advanced technologies are not available in the baseline; each row shows
       the change when one is made available at its lower or higher cost.
     sections:
       # All established technology costs are scaled by 0.75 and 1.33
-      "Established technologies (in the baseline): cost −25% / +33%":
+      "Established technologies,\nalready in the baseline":
         set: established
         reference: baseline
+        cases: ["−25% cost", "+33% cost"]
         rows:
           Wind investment cost: [low-wind, high-wind]
           Solar investment cost: [low-solar, high-solar]
@@ -63,11 +66,13 @@ sensitivity:
         reference: baseline
         rows:
           # Electricity demand of households, services and rail
-          "Electricity demand ±10%": [low-demand, high-demand]
-          # More: residential heat DSM; less: EV DSM availability 25%
+          Electricity demand:
+            "−10%": low-demand
+            "+10%": high-demand
+          # Less: EV DSM availability 25%; more: residential heat DSM
           Demand flexibility:
-            More: low-need-dsm
             Less: high-need-dsm
+            More: low-need-dsm
           # The baseline keeps today's volume (v1.0)
           Transmission expansion:
             +25% volume per horizon: transmission-volume-1.25
@@ -76,10 +81,12 @@ sensitivity:
         set: established
         reference: baseline
         rows:
-          "CO2 price ceiling 500 instead of 1,000 EUR/t": {low: "lower-co2-price:baseline"}
-      Advanced technologies (added to the baseline from 2040):
+          "CO2 price ceiling (baseline 1,000 EUR/t)":
+            "500 EUR/t": "lower-co2-price:baseline"
+      "Advanced technologies,\nadded to the baseline":
         set: advanced
         reference: baseline
+        cases: [Lower cost, Higher cost]
         unchanged_note: "Not buildable\nbefore 2040"
         rows:
           New-build nuclear: [low-nuclear, high-nuclear]

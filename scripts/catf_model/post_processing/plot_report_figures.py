@@ -145,7 +145,7 @@ def load_metrics(folder: Path) -> pd.DataFrame:
 
 
 def case_names(row: list | dict) -> list[str] | None:
-    """Returns the case names of a row given as {name: run, name: run}, else None."""
+    """Returns the case names of a row given as {name: run[, name: run]}, else None."""
     if isinstance(row, dict) and not set(row) <= {"low", "high"}:
         return list(row)
     return None
@@ -154,15 +154,17 @@ def case_names(row: list | dict) -> list[str] | None:
 def parse_row(row: list | dict) -> dict[str, str]:
     """
     Returns the {case: run} of a row given as [low, high], {low: , high: } or
-    {name: run, name: run}; named cases are drawn as low (first) and high.
+    {name: run[, name: run]}; named cases are drawn as low (first) and high.
     """
     if isinstance(row, list):
         if len(row) != 2:
             raise ValueError(f"A row as list must be [low run, high run], got {row}.")
         return dict(zip(["low", "high"], row))
     if case_names(row):
-        if len(row) != 2:
-            raise ValueError(f"A row with case names takes two cases, got {row}.")
+        if len(row) > 2:
+            raise ValueError(
+                f"A row with case names takes one or two cases, got {row}."
+            )
         return dict(zip(["low", "high"], row.values()))
     if not row:
         raise ValueError("A row as mapping takes the keys low and/or high.")
@@ -264,21 +266,33 @@ METRICS = {
 
 
 def y_positions(
-    order: list[tuple[str, str]], headings: bool, named: set = frozenset()
+    order: list[tuple[str, str]],
+    headings: bool,
+    named: set = frozenset(),
+    head_lines: dict | None = None,
 ) -> tuple[dict, dict]:
     """
-    Returns the y of each row and of each section heading, top to bottom, with
-    room below the rows in named for their case names.
+    Returns the y of each row and of the top of each section heading, top to
+    bottom, with room for the lines of a heading (head_lines, default 1) and
+    below the rows in named for their case names.
     """
     y, rows, heads = 0.0, {}, {}
+    head_lines = head_lines or {}
     for i, (section, label) in enumerate(order):
         if headings and (i == 0 or section != order[i - 1][0]):
             y -= 0.3 if i == 0 else 0.7
             heads[section] = y
-            y -= 0.75
+            y -= 0.55 * head_lines.get(section, 1) + 0.45
         rows[(section, label)] = y
         y -= 1.4 if (section, label) in named else 1
     return rows, heads
+
+
+def case_text(cases: list[str]) -> str:
+    """Returns the values of the low (ring) and, if any, high (square) case."""
+    return "   ".join(
+        f"{marker} {case}" for marker, case in zip(["\u25cb", "\u25a0"], cases)
+    )
 
 
 def annotate_pair(
@@ -324,9 +338,14 @@ def plot_sensitivity(
         for label, row in sec["rows"].items()
         if case_names(row)
     }
-    ys, heads = y_positions(order, headings, set(names))
+    # Lines of each heading: its title and the case values shared by its rows
+    head_lines = {
+        section: section.count("\n") + 1 + ("cases" in sec)
+        for section, sec in spec["sections"].items()
+    }
+    ys, heads = y_positions(order, headings, set(names), head_lines)
     y_min = min(ys.values()) - 0.6
-    y_max = (max(heads.values()) + 0.6) if headings else 0.6
+    y_max = (max(heads.values()) + 0.3) if headings else 0.6
     legend = spec.get("legend", {"low": "Low case", "high": "High case"})
 
     height = 0.85 + len(metrics) * (0.24 * (y_max - y_min) + 0.55)
@@ -381,31 +400,28 @@ def plot_sensitivity(
                         solid_capstyle="butt",
                         zorder=2,
                     )
-                # Ring left open where the high case would hide behind it
-                coincide = (
-                    len(values) == 2
-                    and abs(values["low"] - values["high"]) < 0.02 * limit
-                )
+                # A larger ring below a smaller square, so both stay visible
+                # however close the two cases are
                 if "low" in values:
                     ax.scatter(
                         values["low"],
                         y,
-                        s=30 if not coincide else 52,
-                        facecolor="none" if coincide else SURFACE,
+                        s=48,
+                        facecolor=SURFACE,
                         edgecolor=LOW_COLOR,
                         linewidth=1.6,
-                        zorder=4,
+                        zorder=3,
                     )
                 if "high" in values:
                     ax.scatter(
                         values["high"],
                         y,
-                        s=26,
+                        s=20,
                         marker="s",
                         color=HIGH_COLOR,
                         edgecolor=SURFACE,
-                        linewidth=0.8,
-                        zorder=3,
+                        linewidth=0.6,
+                        zorder=4,
                     )
                 annotate_pair(ax, y, values, digits, suffix)
 
@@ -486,7 +502,7 @@ def plot_sensitivity(
                         f"Baseline {level(ref[section], metric)} {unit}",
                         transform=trans,
                         ha="right",
-                        va="center",
+                        va="top",
                         fontsize=6.5,
                         color=TEXT_SECONDARY,
                         bbox=dict(facecolor=SURFACE, edgecolor="none", pad=1),
@@ -510,9 +526,9 @@ def plot_sensitivity(
         )
         # Case names below the label of rows that are not a lower and higher
         # value, with the markers of their cases
-        for key, (first, second) in names.items():
+        for key, cases in names.items():
             axes[0].annotate(
-                f"\u25cb {first}   \u25a0 {second}",
+                case_text(cases),
                 (0, ys[key]),
                 xycoords=("axes fraction", "data"),
                 xytext=(-3, -7),
@@ -527,21 +543,34 @@ def plot_sensitivity(
             subfig.transSubfigure, axes[0].transData
         )
         for section, y in heads.items():
+            # Over the empty heading rows of the panels, not in the layout, so
+            # a long heading does not narrow the first panel
             axes[0].text(
                 0.0,
                 y,
                 section,
                 transform=trans,
                 ha="left",
-                va="center",
+                va="top",
                 fontsize=7.5,
                 fontweight="bold",
                 color=TEXT_SECONDARY,
-                # Over the empty heading row of the panels, not in the layout,
-                # so a long heading does not narrow the first panel
-                bbox=dict(facecolor=SURFACE, edgecolor="none", pad=1),
+                linespacing=1.15,
                 zorder=6,
             ).set_in_layout(False)
+            if "cases" in spec["sections"][section]:
+                axes[0].annotate(
+                    case_text(spec["sections"][section]["cases"]),
+                    (0.0, y),
+                    xycoords=trans,
+                    xytext=(0, -9.5 * (section.count("\n") + 1) - 1),
+                    textcoords="offset points",
+                    ha="left",
+                    va="top",
+                    fontsize=6.5,
+                    color=TEXT_SECONDARY,
+                    zorder=6,
+                ).set_in_layout(False)
 
     handles = [
         Line2D(
@@ -552,9 +581,9 @@ def plot_sensitivity(
             markerfacecolor=SURFACE,
             markeredgecolor=LOW_COLOR,
             markeredgewidth=1.6,
-            markersize=6,
+            markersize=7,
         ),
-        Line2D([], [], marker="s", linestyle="", color=HIGH_COLOR, markersize=5.5),
+        Line2D([], [], marker="s", linestyle="", color=HIGH_COLOR, markersize=4.5),
     ]
     fig.legend(
         handles,
