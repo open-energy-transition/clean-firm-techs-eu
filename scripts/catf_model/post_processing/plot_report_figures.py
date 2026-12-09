@@ -538,14 +538,10 @@ def plot_sensitivity(
                     zorder=5,
                 )
 
-            # Zero is the target where levels are distances from one
-            ax.axvline(
-                0,
-                color=TEXT_PRIMARY if levels else ZERO,
-                linewidth=1.2 if levels else 0.8,
-                # Over the grid line at zero
-                zorder=2.5 if levels else 1.5,
-            )
+            # Zero: the reference, or the target where levels are distances
+            # from one
+            # Over the grid line at zero, below the range lines and markers
+            ax.axvline(0, color=ZERO, linewidth=0.8, zorder=1.9)
             if levels:
                 top = max(data.change.max(), display[metric].max()) * 1.15
                 ax.set_xlim(-0.05 * top, top)
@@ -581,7 +577,7 @@ def plot_sensitivity(
                 loc="left" if per_section else "center",
                 fontsize=8,
                 color=TEXT_PRIMARY,
-                pad=4 if per_section else 15 if levels else 12,
+                pad=4 if per_section else 14,
             )
             if per_section:
                 trans = mtransforms.blended_transform_factory(
@@ -605,26 +601,14 @@ def plot_sensitivity(
                         bbox=dict(facecolor=SURFACE, edgecolor="none", pad=1),
                         zorder=5,
                     )
-            elif levels:
-                # Label of the zero line, which starts at it
-                ax.text(
-                    0,
-                    1.01,
-                    f"Target: {target_text(spec, display.loc[horizon], horizon)}",
-                    transform=mtransforms.blended_transform_factory(
-                        ax.transData, ax.transAxes
-                    ),
-                    ha="left",
-                    va="bottom",
-                    fontsize=6.5,
-                    color=TEXT_PRIMARY,
-                )
             else:
                 # Centred, so a header wider than the panel overhangs evenly
                 ax.text(
                     0.5,
                     1.01,
-                    f"Baseline {level(ref.iloc[0], metric)} {unit}",
+                    f"Target: {target_text(spec, display.loc[horizon], horizon)}"
+                    if levels
+                    else f"Baseline {level(ref.iloc[0], metric)} {unit}",
                     transform=ax.transAxes,
                     ha="center",
                     va="bottom",

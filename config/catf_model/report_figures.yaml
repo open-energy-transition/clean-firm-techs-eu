@@ -115,7 +115,7 @@ sensitivity:
     # MtCO2/a, from the baseline
     baseline_row: Baseline
     targets:
-      2040: "net emissions {cap} Mt (10% of 1990)"
+      2040: "{cap} Mt (10% of 1990)"
       2050: net zero
     note: >-
       Advanced technologies are not available in the baseline; each row shows
