@@ -328,12 +328,12 @@ def line_label(ax: plt.Axes, x: float, y_top: float, name: str, value: str) -> N
     Writes the name of the vertical line at x upwards on its left and its value
     on its right in a smaller font, both from the top down.
     """
-    for text, side, size in ((name, -1, 6), (value, 1, 5)):
+    for text, side, size in ((name, -1, 6), (value, 1, 4.5)):
         ax.annotate(
             text,
             (x, y_top),
             textcoords="offset points",
-            xytext=(2 * side, -2),
+            xytext=(0.8 * side, -2),
             rotation=90,
             ha="left" if side > 0 else "right",
             va="top",
