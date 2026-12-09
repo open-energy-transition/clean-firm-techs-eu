@@ -111,10 +111,11 @@ sensitivity:
     order_like: sensitivity_cost_per_energy
     legend: {low: Lower value, high: Higher value}
     # The baseline as a row above the sections, and the CO2 cap (co2_budget of
-    # config.base.yaml) of each horizon at the zero line
+    # config.base.yaml) of each horizon at the zero line; {cap} is the cap in
+    # MtCO2/a, from the baseline
     baseline_row: Baseline
     targets:
-      2040: net emissions 10% of 1990
+      2040: "net emissions {cap} Mt (10% of 1990)"
       2050: net zero
     note: >-
       Advanced technologies are not available in the baseline; each row shows

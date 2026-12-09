@@ -308,6 +308,23 @@ def case_text(cases: list[str]) -> str:
     )
 
 
+def target_text(spec: dict, reference: pd.Series, horizon: int) -> str:
+    """
+    Returns the target of a horizon from the option targets, with {cap} as the
+    CO2 cap (MtCO2/a): the net emissions of the reference run less those above
+    the cap, so the reference must miss the target.
+    """
+    text = str(spec.get("targets", {}).get(horizon, "0"))
+    if "{cap}" not in text:
+        return text
+    if reference["co2_target_miss"] <= 0:
+        raise ValueError(
+            f"The CO2 cap of {horizon} cannot be derived from a run that meets it."
+        )
+    cap = reference["co2_emissions"] - reference["co2_target_miss"]
+    return text.format(cap=f"{cap:,.0f}")
+
+
 def annotate_pair(
     ax: plt.Axes,
     y: float,
@@ -593,7 +610,7 @@ def plot_sensitivity(
                 ax.text(
                     0,
                     1.01,
-                    f"Target: {spec.get('targets', {}).get(horizon, '0')}",
+                    f"Target: {target_text(spec, display.loc[horizon], horizon)}",
                     transform=mtransforms.blended_transform_factory(
                         ax.transData, ax.transAxes
                     ),
