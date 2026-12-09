@@ -7,6 +7,8 @@
 <!-- Upcoming Release -->
 <!-- ================= -->
 
+* Add the figures of the final report (`scripts/catf_model/post_processing/plot_report_figures.py`, set in `config/catf_model/report_figures.yaml`), which compare runs of several scenario sets outside of Snakemake: the change of total system cost and net CO2 emissions from the baseline for the established-technology costs and the CO2 price ceiling, and for the advanced technologies, and the change of the electricity and heat supply in the advanced-technology runs, with the technology groups merged into a few colour-blind-safe classes.
+
 * Add plots of the electricity and heat supply mix of the baseline and its change in the advanced-technology runs per planning horizon (`catf_model: post_processing: mix_change`) ([#85](https://github.com/open-energy-transition/clean-firm-techs-eu/pull/85)).
 
 * Add the individual sensitivities `co2-sink-500` and `co2-sink-100`, which lower the price of the CO2 load sink, i.e. the ceiling of the CO2 price, from 1000 to 500 and 100 EUR/tCO2, and their row in the sensitivity plot ([#87](https://github.com/open-energy-transition/clean-firm-techs-eu/pull/87)).

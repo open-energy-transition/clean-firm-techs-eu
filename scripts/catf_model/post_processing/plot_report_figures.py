@@ -1,0 +1,694 @@
+# SPDX-FileCopyrightText: clean-firm-techs-eu authors
+#
+# SPDX-License-Identifier: MIT
+r"""
+Plots the figures of the final report, which compare runs of several scenario sets.
+
+The figures are set in ``config/catf_model/report_figures.yaml`` and made from
+the comparison CSVs of each scenario set (``system_costs.csv`` of
+``export_statistics_summary`` and ``energy_balances_summary.csv`` of
+``plot_energy_balances``), so the sets can come from different prefixes or
+machines. As the runs of a figure span several sets, the script runs outside
+of Snakemake::
+
+    python scripts/catf_model/post_processing/plot_report_figures.py \\
+        --set established=results/catf/comparison_plots/sensitivity \\
+        --set advanced=results/catf/comparison_plots/advanced \\
+        --set lower-co2-price=<folder> --out results/catf/report_figures
+
+Two kinds of figures are made, each as PNG and PDF, with the plotted values
+as CSV:
+
+- sensitivity: the change of total system cost (Capex + Opex + CO2 cap
+  penalty) and net CO2 emissions of the low and high run of each row from the
+  reference run, in absolute terms, one panel per metric and planning horizon.
+  Net emissions are the sum of the CO2 balance of the energy balance summary.
+- mix change: the change of the electricity and heat supply of the low-cost
+  (top row) and high-cost (bottom row) run of each advanced technology from
+  the reference run, per planning horizon. Supply is the positive balance of a
+  group; groups are merged into a few classes so the colours stay apart.
+"""
+
+import argparse
+import logging
+from pathlib import Path
+
+import matplotlib.pyplot as plt
+import matplotlib.transforms as mtransforms
+import numpy as np
+import pandas as pd
+import yaml
+from matplotlib.lines import Line2D
+from matplotlib.patches import Patch
+from matplotlib.ticker import MaxNLocator
+
+logger = logging.getLogger(__name__)
+
+# Full page width of the report (A4 with 2.5 cm margins), in inches
+PAGE_WIDTH = 6.3
+
+SURFACE = "#ffffff"
+TEXT_PRIMARY = "#191919"
+TEXT_SECONDARY = "#5c5c5c"
+GRID = "#e6e6e6"
+AXIS = "#b3b3b3"
+ZERO = "#4d4d4d"
+
+LOW_COLOR = "#1f6f9f"
+HIGH_COLOR = "#c0602b"
+LINE_COLOR = "#9aa3ad"
+
+OTHER = "Other"
+MINUS = "−"
+
+plt.rcParams.update(
+    {
+        "font.family": "sans-serif",
+        "font.size": 7.5,
+        "axes.titlesize": 8,
+        "axes.labelsize": 7.5,
+        "xtick.labelsize": 7,
+        "ytick.labelsize": 7.5,
+        "legend.fontsize": 7.5,
+        "pdf.fonttype": 42,
+        "svg.fonttype": "none",
+    }
+)
+
+
+def signed(value: float, digits: int = 0) -> str:
+    """Formats a change with sign and a true minus, without "-0"."""
+    value = round(value, digits)
+    if not value:
+        return "0"
+    text = f"{abs(value):,.{digits}f}"
+    return f"+{text}" if value > 0 else f"{MINUS}{text}"
+
+
+def display_unit(unit: str) -> str:
+    """Returns an annual unit for the plot, e.g. TWh_el -> TWh/a."""
+    return f"{unit.split('_')[0]}/a"
+
+
+def style_axis(ax: plt.Axes, grid_axis: str) -> None:
+    """Applies the recessive axis style: hairline grid, no frame but the base."""
+    ax.set_facecolor(SURFACE)
+    ax.grid(axis=grid_axis, color=GRID, linewidth=0.6, zorder=0)
+    ax.tick_params(colors=TEXT_SECONDARY, length=0, pad=3)
+    for side in ["top", "right", "left", "bottom"]:
+        ax.spines[side].set_visible(False)
+
+
+def save(fig: plt.Figure, out: Path, name: str, table: pd.DataFrame) -> None:
+    """Writes the figure as PNG and PDF and its values as CSV."""
+    for ext in ["png", "pdf"]:
+        fig.savefig(out / f"{name}.{ext}", dpi=300, facecolor=SURFACE)
+    plt.close(fig)
+    table.to_csv(out / f"{name}.csv", index=False)
+    logger.info(f"Plotted {out / name}.png/.pdf with values in {name}.csv.")
+
+
+# --- data ---------------------------------------------------------------------
+
+
+def load_metrics(folder: Path) -> pd.DataFrame:
+    """
+    Returns total system cost (bn EUR/a) and net CO2 emissions (MtCO2/a) per
+    run and planning horizon of a scenario set.
+    """
+    costs = pd.read_csv(folder / "system_costs.csv")
+    costs = costs.set_index(["scenario", "planning_horizon"])
+    balances = pd.read_csv(folder / "energy_balances_summary.csv")
+    co2 = balances[balances.carrier == "CO2"]
+    if not all(str(u).startswith("Mt") for u in set(co2.unit)):
+        raise ValueError(
+            f"Unexpected unit of the CO2 balance in {folder}: {set(co2.unit)}"
+        )
+    return pd.DataFrame(
+        {
+            "total_costs": costs[["Capex", "Opex", "CO2 cap penalty"]].sum(axis=1),
+            "co2_emissions": co2.groupby(["scenario", "planning_horizon"]).value.sum(),
+        }
+    )
+
+
+def parse_row(row: list | dict) -> dict[str, str]:
+    """Returns the {case: run} of a row given as [low, high] or {low: , high: }."""
+    if isinstance(row, list):
+        if len(row) != 2:
+            raise ValueError(f"A row as list must be [low run, high run], got {row}.")
+        return dict(zip(["low", "high"], row))
+    unknown = set(row) - {"low", "high"}
+    if unknown or not row:
+        raise ValueError(f"A row as mapping takes the keys low and/or high, got {row}.")
+    return dict(row)
+
+
+def resolve(run: str, default_set: str) -> tuple[str, str]:
+    """Returns (set, run) of a run written as run or set:run."""
+    return tuple(run.split(":", 1)) if ":" in run else (default_set, run)
+
+
+def sensitivity_changes(
+    spec: dict, metrics: dict[str, pd.DataFrame]
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """
+    Returns the change of each row's runs from its reference run (long format)
+    and the reference values per section, metric and horizon.
+    """
+    horizons = [int(h) for h in spec["horizons"]]
+    rows, references = [], []
+    for section, s in spec["sections"].items():
+        ref = metrics[s["set"]].loc[s["reference"]].loc[horizons]
+        references.append(ref.assign(section=section).rename_axis("planning_horizon"))
+        for label, row in s["rows"].items():
+            for case, run in parse_row(row).items():
+                run_set, run_name = resolve(run, s["set"])
+                values = metrics[run_set]
+                if run_name not in values.index.unique("scenario"):
+                    raise ValueError(
+                        f"Run {run_name} not in the scenario set {run_set}."
+                    )
+                change = values.loc[run_name].loc[horizons] - ref
+                for metric in change:
+                    rows.append(
+                        pd.DataFrame(
+                            {
+                                "section": section,
+                                "sensitivity": label,
+                                "case": case,
+                                "run": f"{run_set}:{run_name}",
+                                "metric": metric,
+                                "planning_horizon": horizons,
+                                "change": change[metric].values,
+                                "relative": (change[metric] / ref[metric] * 100).values,
+                            }
+                        )
+                    )
+    return pd.concat(rows, ignore_index=True), pd.concat(references).reset_index()
+
+
+def row_order(df: pd.DataFrame, sections: list[str]) -> list[tuple[str, str]]:
+    """Returns the (section, row) pairs, sorted by the mean cost spread within a section."""
+    cost = df[df.metric == "total_costs"]
+    spread = cost.groupby(["section", "sensitivity", "planning_horizon"]).change.agg(
+        lambda c: c.max() - c.min() if len(c) > 1 else abs(c.iloc[0])
+    )
+    spread = spread.groupby(["section", "sensitivity"]).mean()
+    return [
+        (section, label)
+        for section in sections
+        for label in spread.loc[section].sort_values(ascending=False).index
+    ]
+
+
+# --- sensitivity figure -------------------------------------------------------
+
+METRICS = {
+    "total_costs": ("total system cost (incl. CO2 cap penalty)", "bn EUR/a"),
+    "co2_emissions": ("net CO2 emissions", "MtCO2/a"),
+}
+
+
+def y_positions(order: list[tuple[str, str]], headings: bool) -> tuple[dict, dict]:
+    """Returns the y of each row and of each section heading, top to bottom."""
+    y, rows, heads = 0.0, {}, {}
+    for i, (section, label) in enumerate(order):
+        if headings and (i == 0 or section != order[i - 1][0]):
+            y -= 0.3 if i == 0 else 0.7
+            heads[section] = y
+            y -= 0.75
+        rows[(section, label)] = y
+        y -= 1
+    return rows, heads
+
+
+def annotate_pair(
+    ax: plt.Axes, y: float, values: dict[str, float], digits: int
+) -> None:
+    """Writes the values of a row outwards of its markers, once if they coincide."""
+    items = sorted(values.items(), key=lambda kv: kv[1])
+    texts = [signed(v, digits) for _, v in items]
+    style = dict(
+        textcoords="offset points", va="center", fontsize=6.5, color=TEXT_SECONDARY
+    )
+    if len(items) == 1 or texts[0] == texts[-1]:
+        ax.annotate(texts[-1], (items[-1][1], y), xytext=(6, 0), ha="left", **style)
+        return
+    ax.annotate(texts[0], (items[0][1], y), xytext=(-6, 0), ha="right", **style)
+    ax.annotate(texts[-1], (items[-1][1], y), xytext=(6, 0), ha="left", **style)
+
+
+def plot_sensitivity(
+    df: pd.DataFrame, references: pd.DataFrame, spec: dict
+) -> plt.Figure:
+    """
+    Draws one panel per metric (rows) and planning horizon (columns) with the
+    change of the low and high run of each sensitivity from its reference.
+    """
+    horizons = [int(h) for h in spec["horizons"]]
+    sections = list(spec["sections"])
+    order = row_order(df, sections)
+    headings = len(sections) > 1
+    ys, heads = y_positions(order, headings)
+    y_min = min(ys.values()) - 0.6
+    y_max = (max(heads.values()) + 0.6) if headings else 0.6
+    legend = spec.get("legend", {"low": "Low case", "high": "High case"})
+
+    height = 0.85 + 2 * (0.24 * (y_max - y_min) + 0.55)
+    fig = plt.figure(
+        figsize=(PAGE_WIDTH, height), facecolor=SURFACE, layout="constrained"
+    )
+    subfigs = fig.subfigures(len(METRICS), 1, hspace=0.04)
+
+    for subfig, (metric, (name, unit)) in zip(subfigs, METRICS.items()):
+        subfig.set_facecolor(SURFACE)
+        axes = subfig.subplots(1, len(horizons), sharex=True, sharey=True)
+        axes = np.atleast_1d(axes)
+        data = df[df.metric == metric]
+        limit = max(data.change.abs().max() * 1.45, 1e-9)
+        digits = 0 if data.change.abs().max() >= 20 else 1
+        subfig.suptitle(
+            f"Change in {name} from the baseline [{unit}]",
+            x=0.0,
+            ha="left",
+            fontsize=8.5,
+            color=TEXT_PRIMARY,
+            fontweight="bold",
+        )
+
+        for ax, horizon in zip(axes, horizons):
+            d = data[data.planning_horizon == horizon]
+            unchanged = (d.change.abs() < 10 ** -(digits + 1)).all()
+            for (section, label), y in ys.items() if not unchanged else []:
+                r = d[(d.section == section) & (d.sensitivity == label)].set_index(
+                    "case"
+                )
+                values = r.change.to_dict()
+                if len(values) == 2:
+                    ax.plot(
+                        [values["low"], values["high"]],
+                        [y, y],
+                        color=LINE_COLOR,
+                        linewidth=1.6,
+                        solid_capstyle="butt",
+                        zorder=2,
+                    )
+                # Ring left open where the high case would hide behind it
+                coincide = (
+                    len(values) == 2
+                    and abs(values["low"] - values["high"]) < 0.02 * limit
+                )
+                if "low" in values:
+                    ax.scatter(
+                        values["low"],
+                        y,
+                        s=30 if not coincide else 52,
+                        facecolor="none" if coincide else SURFACE,
+                        edgecolor=LOW_COLOR,
+                        linewidth=1.6,
+                        zorder=4,
+                    )
+                if "high" in values:
+                    ax.scatter(
+                        values["high"],
+                        y,
+                        s=26,
+                        marker="s",
+                        color=HIGH_COLOR,
+                        edgecolor=SURFACE,
+                        linewidth=0.8,
+                        zorder=3,
+                    )
+                annotate_pair(ax, y, values, digits)
+
+            if unchanged:
+                ax.text(
+                    0.5,
+                    0.5,
+                    "No change in any run",
+                    transform=ax.transAxes,
+                    ha="center",
+                    va="center",
+                    fontsize=6.5,
+                    color=TEXT_SECONDARY,
+                    bbox=dict(facecolor=SURFACE, edgecolor="none", pad=2),
+                    zorder=5,
+                )
+
+            ax.axvline(0, color=ZERO, linewidth=0.8, zorder=1.5)
+            ax.set_xlim(-limit, limit)
+            ax.set_ylim(y_min, y_max)
+            ax.xaxis.set_major_locator(
+                MaxNLocator(nbins=4, steps=[1, 2, 2.5, 5, 10], symmetric=True)
+            )
+            ax.xaxis.set_major_formatter(lambda v, _: signed(v, 0 if limit >= 5 else 1))
+            style_axis(ax, "x")
+            ax.spines["bottom"].set_visible(True)
+            ax.spines["bottom"].set_color(AXIS)
+            ax.spines["bottom"].set_linewidth(0.6)
+            ref = references[(references.planning_horizon == horizon)]
+            ref_text = ", ".join(
+                f"{v:,.0f}" for v in ref.drop_duplicates(metric)[metric]
+            )
+            ax.set_title(
+                str(horizon), loc="left", fontsize=8, color=TEXT_PRIMARY, pad=12
+            )
+            ax.text(
+                0,
+                1.01,
+                f"Baseline {ref_text} {unit}",
+                transform=ax.transAxes,
+                ha="left",
+                va="bottom",
+                fontsize=6.5,
+                color=TEXT_SECONDARY,
+            )
+
+        axes[0].set_yticks(
+            list(ys.values()), [label for _, label in ys], color=TEXT_PRIMARY
+        )
+        trans = mtransforms.blended_transform_factory(
+            subfig.transSubfigure, axes[0].transData
+        )
+        for section, y in heads.items():
+            axes[0].text(
+                0.0,
+                y,
+                section,
+                transform=trans,
+                ha="left",
+                va="center",
+                fontsize=7.5,
+                fontweight="bold",
+                color=TEXT_SECONDARY,
+            )
+
+    handles = [
+        Line2D(
+            [],
+            [],
+            marker="o",
+            linestyle="",
+            markerfacecolor=SURFACE,
+            markeredgecolor=LOW_COLOR,
+            markeredgewidth=1.6,
+            markersize=6,
+        ),
+        Line2D([], [], marker="s", linestyle="", color=HIGH_COLOR, markersize=5.5),
+    ]
+    fig.legend(
+        handles,
+        [legend["low"], legend["high"]],
+        loc="outside lower center",
+        ncols=2,
+        frameon=False,
+        labelcolor=TEXT_PRIMARY,
+        handletextpad=0.4,
+        columnspacing=1.6,
+    )
+    return fig
+
+
+# --- mix change figure --------------------------------------------------------
+
+
+def supply_changes(
+    balances: pd.DataFrame,
+    carrier: str,
+    reference: str,
+    technologies: dict[str, list[str]],
+    horizons: list[int],
+    classes: dict[str, dict],
+) -> pd.DataFrame:
+    """
+    Returns the supply change of the runs from the reference run per class
+    (long format), with groups in no class as Other.
+    """
+    df = balances[balances.carrier == carrier]
+    if df.empty:
+        raise ValueError(f"No energy balance summary rows for {carrier}.")
+    supply = df.assign(value=df.value.clip(lower=0)).pivot_table(
+        index=["scenario", "planning_horizon"],
+        columns="group",
+        values="value",
+        aggfunc="sum",
+        fill_value=0.0,
+    )
+    group_to_class = {g: c for c, v in classes.items() for g in v["groups"]}
+    unit = df.unit.iloc[0]
+
+    rows = []
+    for tech, runs in technologies.items():
+        for case, run in parse_row(runs).items():
+            if run not in supply.index.unique("scenario"):
+                raise ValueError(f"Run {run} not in the energy balance summary.")
+            for h in horizons:
+                change = supply.loc[(run, h)] - supply.loc[(reference, h)]
+                for group, value in change.items():
+                    rows.append(
+                        {
+                            "carrier": carrier,
+                            "technology": tech,
+                            "case": case,
+                            "run": run,
+                            "planning_horizon": h,
+                            "group": group,
+                            "class": group_to_class.get(group, OTHER),
+                            "value": value,
+                            "unit": unit,
+                        }
+                    )
+    return pd.DataFrame(rows)
+
+
+def plot_mix_change(
+    df: pd.DataFrame,
+    reference_supply: pd.Series,
+    classes: dict[str, dict],
+    other_color: str,
+    horizons: list[int],
+    legend: dict[str, str],
+) -> plt.Figure:
+    """
+    Draws the supply change per class as stacked bars, one panel per
+    technology, low-cost runs on top and high-cost runs below, with the net
+    change of total supply as diamond.
+    """
+    carrier, unit = df.carrier.iloc[0], df.unit.iloc[0]
+    techs = list(dict.fromkeys(df.technology))
+    cases = [c for c in ["low", "high"] if c in set(df.case)]
+    order = list(classes) + [OTHER]
+    colors = {c: v["color"] for c, v in classes.items()} | {OTHER: other_color}
+
+    fig, axes = plt.subplots(
+        len(cases),
+        len(techs),
+        figsize=(PAGE_WIDTH, 1.0 + 2.1 * len(cases)),
+        sharex=True,
+        sharey=True,
+        squeeze=False,
+        facecolor=SURFACE,
+        layout="constrained",
+    )
+    x = np.arange(len(horizons))
+    values = df.groupby(["technology", "case", "planning_horizon", "class"]).value.sum()
+    # Other split in its positive and negative part, so offsetting changes show
+    other = df[df["class"] == OTHER]
+    other_pos = (
+        other.assign(v=other.value.clip(lower=0))
+        .groupby(["technology", "case", "planning_horizon"])
+        .v.sum()
+    )
+    other_neg = (
+        other.assign(v=other.value.clip(upper=0))
+        .groupby(["technology", "case", "planning_horizon"])
+        .v.sum()
+    )
+    net = df.groupby(["technology", "case", "planning_horizon"]).value.sum()
+    top = 0.0
+
+    for i, case in enumerate(cases):
+        for j, tech in enumerate(techs):
+            ax = axes[i, j]
+            pos, neg = np.zeros(len(x)), np.zeros(len(x))
+            for cls in order:
+                parts = (
+                    [other_pos, other_neg]
+                    if cls == OTHER
+                    else [
+                        values.xs(cls, level="class")
+                        if cls in values.index.unique("class")
+                        else None
+                    ]
+                )
+                for part in parts:
+                    if part is None:
+                        continue
+                    v = np.array([part.get((tech, case, h), 0.0) for h in horizons])
+                    ax.bar(
+                        x,
+                        v,
+                        bottom=np.where(v >= 0, pos, neg),
+                        width=0.62,
+                        color=colors[cls],
+                        edgecolor=SURFACE,
+                        linewidth=0.7,
+                        zorder=2,
+                    )
+                    pos += v.clip(min=0)
+                    neg += v.clip(max=0)
+            top = max(top, pos.max(), -neg.min())
+
+            n = np.array([net.get((tech, case, h), 0.0) for h in horizons])
+            ax.scatter(
+                x,
+                n,
+                marker="D",
+                s=16,
+                color=TEXT_PRIMARY,
+                edgecolor=SURFACE,
+                linewidth=0.8,
+                zorder=4,
+            )
+            trans = mtransforms.blended_transform_factory(ax.transData, ax.transAxes)
+            for xi, ni in zip(x, n):
+                ax.text(
+                    xi,
+                    1.0,
+                    signed(ni),
+                    transform=trans,
+                    ha="center",
+                    va="bottom",
+                    fontsize=6.5,
+                    color=TEXT_PRIMARY,
+                )
+
+            ax.axhline(0, color=ZERO, linewidth=0.8, zorder=3)
+            style_axis(ax, "y")
+            ax.set_xticks(x, [str(h) for h in horizons])
+            ax.set_xlim(-0.6, len(x) - 0.4)
+            if i > 0:
+                ax.set_title(" ", fontsize=7.5, pad=11)
+            if i == 0:
+                ax.set_title(tech, fontsize=7.5, color=TEXT_PRIMARY, pad=11)
+            if j == 0:
+                ax.set_ylabel(
+                    f"{legend[case]}\nchange [{display_unit(unit)}]", color=TEXT_PRIMARY
+                )
+
+    lim = top * 1.12
+    axes[0, 0].set_ylim(-lim, lim)
+    axes[0, 0].yaxis.set_major_locator(MaxNLocator(nbins=7, steps=[1, 2, 2.5, 5, 10]))
+    axes[0, 0].yaxis.set_major_formatter(lambda v, _: signed(v))
+
+    present = set(df.loc[df.value.abs() > 1e-6, "class"])
+    labels = [c for c in order if c in present]
+    handles = [Patch(color=colors[c]) for c in labels] + [
+        Line2D([], [], marker="D", linestyle="", color=TEXT_PRIMARY, markersize=4.5)
+    ]
+    labels = labels + ["Net change of total supply (value above the bar)"]
+    fig.legend(
+        handles,
+        labels,
+        loc="outside lower center",
+        ncols=min(len(labels), 4),
+        frameon=False,
+        labelcolor=TEXT_PRIMARY,
+        handlelength=1.0,
+        handletextpad=0.4,
+        columnspacing=1.1,
+    )
+    ref_text = " and ".join(
+        f"{reference_supply[h]:,.0f} {display_unit(unit)} in {h}" for h in horizons
+    )
+    fig.suptitle(
+        f"Change in {carrier.lower()} supply from the baseline [{display_unit(unit)}]\n"
+        f"Baseline supply {ref_text}",
+        x=0.0,
+        ha="left",
+        fontsize=8.5,
+        color=TEXT_PRIMARY,
+        fontweight="bold",
+        linespacing=1.4,
+    )
+    return fig
+
+
+# --- main ---------------------------------------------------------------------
+
+
+def parse_sets(config_sets: dict[str, str], overrides: list[str]) -> dict[str, Path]:
+    """Returns the folder of each scenario set, from the config and --set name=path."""
+    sets = {name: Path(path) for name, path in config_sets.items()}
+    for item in overrides:
+        name, _, path = item.partition("=")
+        if not path:
+            raise ValueError(f"--set takes name=path, got {item}.")
+        sets[name] = Path(path)
+    return sets
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[1])
+    parser.add_argument("--config", default="config/catf_model/report_figures.yaml")
+    parser.add_argument(
+        "--set",
+        action="append",
+        default=[],
+        metavar="NAME=PATH",
+        help="Folder with the comparison CSVs of a scenario set.",
+    )
+    parser.add_argument("--out", default="results/catf/report_figures")
+    args = parser.parse_args(argv)
+    logging.basicConfig(level=logging.WARNING, format="%(levelname)s: %(message)s")
+    logger.setLevel(logging.INFO)
+
+    config = yaml.safe_load(Path(args.config).read_text())
+    sets = parse_sets(config["sets"], args.set)
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+
+    used = {
+        resolve(run, s["set"])[0]
+        for spec in config["sensitivity"].values()
+        for s in spec["sections"].values()
+        for row in s["rows"].values()
+        for run in parse_row(row).values()
+    } | {
+        s["set"]
+        for spec in config["sensitivity"].values()
+        for s in spec["sections"].values()
+    }
+    metrics = {name: load_metrics(sets[name]) for name in sorted(used)}
+
+    for name, spec in config["sensitivity"].items():
+        df, references = sensitivity_changes(spec, metrics)
+        fig = plot_sensitivity(df, references, spec)
+        save(fig, out, name, df.round({"change": 3, "relative": 3}))
+
+    mix = config["mix_change"]
+    horizons = [int(h) for h in mix["horizons"]]
+    balances = pd.read_csv(sets[mix["set"]] / "energy_balances_summary.csv")
+    legend = {"low": "Lower cost", "high": "Higher cost"}
+    for carrier, spec in mix["carriers"].items():
+        df = supply_changes(
+            balances,
+            carrier,
+            mix["reference"],
+            mix["technologies"],
+            horizons,
+            spec["classes"],
+        )
+        ref = balances[
+            (balances.carrier == carrier) & (balances.scenario == mix["reference"])
+        ]
+        reference_supply = ref.value.clip(lower=0).groupby(ref.planning_horizon).sum()
+        fig = plot_mix_change(
+            df, reference_supply, spec["classes"], mix["other_color"], horizons, legend
+        )
+        save(fig, out, spec["file"], df.round({"value": 3}))
+
+
+if __name__ == "__main__":
+    main()

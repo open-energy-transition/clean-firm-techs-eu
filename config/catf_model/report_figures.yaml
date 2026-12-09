@@ -1,0 +1,114 @@
+# SPDX-FileCopyrightText: clean-firm-techs-eu authors
+#
+# SPDX-License-Identifier: MIT
+
+# Figures of the final report, made by
+# scripts/catf_model/post_processing/plot_report_figures.py. They compare runs
+# of several scenario sets, so they are made outside of Snakemake from the
+# comparison CSVs of each set (system_costs.csv and energy_balances_summary.csv
+# in results/<prefix>/comparison_plots/<set>/).
+
+# Scenario set -> folder with its comparison CSVs. Override with --set name=path.
+sets:
+  established: results/catf/comparison_plots/sensitivity
+  advanced: results/catf/comparison_plots/advanced
+  # The baseline with the CO2 load sink at 500 instead of 1000 EUR/tCO2. Its
+  # model version must match the established set, as the CO2 price row
+  # compares it with the baseline of that set.
+  lower-co2-price: results/catf-co2-500/comparison_plots/advanced
+
+# Change of total system cost (Capex + Opex + CO2 cap penalty) and net CO2
+# emissions from a reference run. One figure per entry; rows are grouped in
+# sections and sorted by the mean spread of the cost change within a section.
+# A row is [low run, high run] or {low: run, high: run} with either left out. A
+# run of another scenario set than the section's is written as set:run.
+sensitivity:
+  sensitivity_baseline:
+    horizons: [2030, 2040, 2050]
+    legend: {low: Lower cost or price, high: Higher cost or price}
+    sections:
+      Established technology costs:
+        set: established
+        reference: baseline
+        rows:
+          Wind investment: [low-wind, high-wind]
+          Solar investment: [low-solar, high-solar]
+          Battery investment: [low-battery, high-battery]
+          Gas plant investment: [low-gas, high-gas]
+          Biomass plant investment: [low-biomass, high-biomass]
+          Gas fuel price: [low-gas-fuel, high-gas-fuel]
+      CO2 price:
+        set: established
+        reference: baseline
+        rows:
+          # Once co2-sink-500 is solved in the sensitivity set, use
+          # {low: co2-sink-500} instead.
+          "Ceiling 500 instead of 1,000 EUR/tCO2": {low: "lower-co2-price:baseline"}
+  sensitivity_advanced:
+    # Advanced technologies are only buildable from 2040
+    horizons: [2040, 2050]
+    legend: {low: Lower cost, high: Higher cost}
+    sections:
+      Advanced technologies:
+        set: advanced
+        reference: baseline
+        rows:
+          New-build nuclear: [low-nuclear, high-nuclear]
+          Enhanced geothermal: [low-geothermal, high-geothermal]
+          Hydrogen (electrolysis, fuel cells): [low-hydrogen, high-hydrogen]
+          Carbon capture (CCS, DAC): [low-ccs, high-ccs]
+          Iron-air storage: [low-iron-air, high-iron-air]
+
+# Change of the electricity and heat supply from the reference run, one panel
+# per advanced technology, with the lower-cost runs in the top row and the
+# higher-cost runs in the bottom row. Groups of
+# catf_model.post_processing.energy_balances.report.groups are merged into a
+# few classes so that the colours stay distinguishable; groups in no class are
+# shown as Other.
+mix_change:
+  set: advanced
+  reference: baseline
+  horizons: [2040, 2050]
+  technologies:
+    New-build nuclear: [low-nuclear, high-nuclear]
+    Enhanced geothermal: [low-geothermal, high-geothermal]
+    Hydrogen: [low-hydrogen, high-hydrogen]
+    Carbon capture: [low-ccs, high-ccs]
+    Iron-air storage: [low-iron-air, high-iron-air]
+  other_color: "#c9c9c9"
+  # Colours from a categorical palette checked for colour vision deficiency
+  # in the order of the stack (dataviz palette validator)
+  carriers:
+    Electricity:
+      file: mix_change_electricity_report
+      classes:
+        Advanced technology:
+          color: "#6a4ce2"
+          groups: [Advanced nuclear CHP, Enhanced geothermal, Fuel cells, CHP CC, Gas power CC]
+        Existing & planned nuclear:
+          color: "#f47230"
+          groups: [Existing & planned nuclear, Nuclear]
+        Wind:
+          color: "#257de0"
+          groups: [Wind]
+        Solar:
+          color: "#f2a600"
+          groups: [Solar]
+        Gas:
+          color: "#ec4647"
+          groups: [Gas power, Gas CHP]
+    Heat:
+      file: mix_change_heat_report
+      classes:
+        Advanced technology:
+          color: "#6a4ce2"
+          groups: [Advanced nuclear CHP, Enhanced geothermal, Fuel cells, Electrolysis, CHP CC]
+        Electric heating:
+          color: "#00b894"
+          groups: [Heat pumps, Resistive heaters]
+        Biomass:
+          color: "#008a17"
+          groups: [Biomass CHP, Biomass boilers]
+        Gas:
+          color: "#ec4647"
+          groups: [Gas CHP, Gas boilers]
