@@ -81,14 +81,14 @@ sensitivity:
             More: low-need-dsm
           # The baseline keeps today's volume (v1.0)
           Transmission expansion:
-            +25% volume per horizon: transmission-volume-1.25
+            +25% per horizon: transmission-volume-1.25
             Cost-optimal: transmission-optimal-expansion
       CO2 price:
         set: established
         reference: baseline
         rows:
-          "CO2 price ceiling (baseline 1,000 EUR/t)":
-            "500 EUR/t": "lower-co2-price:baseline"
+          CO2 price ceiling:
+            "500 instead of 1,000 EUR/t": "lower-co2-price:baseline"
       "Advanced technologies,\nadded to the baseline":
         set: advanced
         reference: baseline
@@ -122,6 +122,28 @@ sensitivity:
       emissions when one is made available at its lower or higher cost.
     sections: *sections
 
+  # Both figures above in one, sharing the row labels: cost per unit of final
+  # energy (left) and emissions above the CO2 target (right), 2040 and 2050
+  sensitivity_cost_and_emissions:
+    metrics:
+      - metric: cost_per_energy
+        relative: true
+        title: "Cost per unit of final energy,\nchange from the baseline [%]"
+      - metric: co2_target_miss
+        levels: true
+        title: "Emissions above the\nCO2 target [MtCO2/a]"
+    horizons: [2040, 2050]
+    compact: true
+    display_reference: advanced:baseline
+    baseline_row: Baseline
+    targets:
+      2040: "{cap} Mt"
+      2050: net zero
+    legend: {low: Lower value, high: Higher value}
+    note: >-
+      Advanced technologies are not available in the baseline; each row shows
+      the result when one is made available at its lower or higher cost.
+    sections: *sections
 # Change of the electricity and heat supply from the reference run, one panel
 # per advanced technology, with the lower-cost runs in the top row and the
 # higher-cost runs in the bottom row. Groups of

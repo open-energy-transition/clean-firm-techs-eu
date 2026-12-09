@@ -332,6 +332,7 @@ def annotate_pair(
     digits: int,
     suffix: str = "",
     sign: bool = True,
+    fontsize: float = 6.5,
 ) -> None:
     """Writes the values of a row outwards of its markers, once if they coincide."""
     items = sorted(values.items(), key=lambda kv: kv[1])
@@ -341,17 +342,50 @@ def annotate_pair(
     style = dict(
         textcoords="offset points",
         va="center",
-        fontsize=6.5,
+        fontsize=fontsize,
         color=TEXT_SECONDARY,
         # Lines of the panel pass behind the value
         bbox=dict(facecolor=SURFACE, edgecolor="none", pad=0.3),
         zorder=5,
     )
+    # Not in the layout, so a label overhanging its panel does not narrow it
     if len(items) == 1 or texts[0] == texts[-1]:
-        ax.annotate(texts[-1], (items[-1][1], y), xytext=(6, 0), ha="left", **style)
+        ax.annotate(
+            texts[-1], (items[-1][1], y), xytext=(6, 0), ha="left", **style
+        ).set_in_layout(False)
         return
-    ax.annotate(texts[0], (items[0][1], y), xytext=(-6, 0), ha="right", **style)
-    ax.annotate(texts[-1], (items[-1][1], y), xytext=(6, 0), ha="left", **style)
+    ax.annotate(
+        texts[0], (items[0][1], y), xytext=(-6, 0), ha="right", **style
+    ).set_in_layout(False)
+    ax.annotate(
+        texts[-1], (items[-1][1], y), xytext=(6, 0), ha="left", **style
+    ).set_in_layout(False)
+
+
+def metric_blocks(spec: dict) -> list[dict]:
+    """
+    Returns the blocks of panels of a figure, one per metric, each with its
+    metric, relative, levels and horizons. A metric is a name, with the options
+    of the figure, or {metric: , relative: , levels: , horizons: , title: }.
+    """
+    blocks = []
+    for entry in spec.get("metrics", list(METRICS)):
+        block = {"metric": entry} if isinstance(entry, str) else dict(entry)
+        block.setdefault("relative", spec.get("relative", False))
+        block.setdefault("levels", spec.get("levels", False))
+        block["horizons"] = [int(h) for h in block.get("horizons", spec["horizons"])]
+        blocks.append(block)
+    return blocks
+
+
+def block_title(block: dict) -> str:
+    """Returns the title of a block of panels."""
+    name, unit = METRICS[block["metric"]]
+    if "title" in block:
+        return block["title"]
+    if block["levels"]:
+        return f"{name[0].upper()}{name[1:]} [{unit}]"
+    return f"Change in {name} from the baseline [{'%' if block['relative'] else unit}]"
 
 
 def plot_sensitivity(
@@ -362,23 +396,25 @@ def plot_sensitivity(
     order: list[tuple[str, str]] | None = None,
 ) -> plt.Figure:
     """
-    Draws one panel per metric (rows) and planning horizon (columns) with the
-    change of the low and high run of each sensitivity from its reference, with
-    the rows in order (default: sorted by the change in the first metric).
+    Draws one block of panels per metric, side by side, with one panel per
+    planning horizon, showing the change of the low and high run of each
+    sensitivity from its reference (or, with levels, the reference value plus
+    that change). Rows are in order (default: sorted by the change in the
+    metric of the first block) and labelled once, left of the first block.
     """
-    horizons = [int(h) for h in spec["horizons"]]
     sections = list(spec["sections"])
-    metrics = {m: METRICS[m] for m in spec.get("metrics", list(METRICS))}
-    # Percent change from the reference instead of absolute change
-    relative = spec.get("relative", False)
-    column = "relative" if relative else "change"
-    suffix = "%" if relative else ""
-    # Values of the metric, as the reference (display) plus the change of each
-    # run from the reference of its section, instead of changes
-    levels = spec.get("levels", False)
-    if levels and (display is None or relative):
-        raise ValueError("levels takes display_reference and no relative.")
-    order = order or row_order(df, sections, next(iter(metrics)), column)
+    blocks = metric_blocks(spec)
+    for block in blocks:
+        # Values of the metric, as the reference (display) plus the change of
+        # each run from the reference of its section, instead of changes
+        if block["levels"] and (display is None or block["relative"]):
+            raise ValueError("levels takes display_reference and no relative.")
+    if "baseline_row" in spec and display is None:
+        raise ValueError("baseline_row takes display_reference.")
+    first = blocks[0]
+    order = order or row_order(
+        df, sections, first["metric"], "relative" if first["relative"] else "change"
+    )
     headings = len(sections) > 1
     # Sections against different reference runs show their baseline each
     references_by = {(s["set"], s["reference"]) for s in spec["sections"].values()}
@@ -393,143 +429,202 @@ def plot_sensitivity(
         section: section.count("\n") + 1 + ("cases" in sec)
         for section, sec in spec["sections"].items()
     }
-    # The reference as a row of its own above the sections (levels only)
-    if levels and "baseline_row" in spec:
+    # The reference as a row of its own above the sections
+    baseline_row = "baseline_row" in spec
+    if baseline_row:
         order = [("", spec["baseline_row"]), *order]
     ys, heads = y_positions(order, headings, set(names), head_lines)
     y_min = min(ys.values()) - 0.6
     y_max = max(max(heads.values(), default=0) + 0.3, max(ys.values()) + 0.6)
     legend = spec.get("legend", {"low": "Low case", "high": "High case"})
+    # Titles of several blocks take two lines above the panels
+    several = len(blocks) > 1
+    # Narrow panels: smaller labels, values without unit, x range fitted to
+    # the values and their labels
+    compact = spec.get("compact", False)
+    value_size = 6 if compact else 6.5
 
-    height = 0.85 + len(metrics) * (0.24 * (y_max - y_min) + 0.55)
+    height = 0.85 + 0.24 * (y_max - y_min) + 0.55 + (0.3 if several else 0)
     fig = plt.figure(
         figsize=(PAGE_WIDTH, height), facecolor=SURFACE, layout="constrained"
     )
-    subfigs = fig.subfigures(len(metrics), 1, hspace=0.04, squeeze=False).ravel()
+    subfig = fig.subfigures(1, 1)
+    subfig.set_facecolor(SURFACE)
+    # Panels of each block, with a narrow empty column between blocks
+    ratios, slots = [], []
+    for i, block in enumerate(blocks):
+        if i:
+            ratios.append(0.15)
+            slots.append(None)
+        for horizon in block["horizons"]:
+            ratios.append(1)
+            slots.append((block, horizon))
+    axes = subfig.subplots(
+        1, len(ratios), sharey=True, gridspec_kw={"width_ratios": ratios}
+    )
+    axes = np.atleast_1d(axes)
 
-    for subfig, (metric, (name, unit)) in zip(subfigs, metrics.items()):
-        subfig.set_facecolor(SURFACE)
-        axes = subfig.subplots(1, len(horizons), sharex=True, sharey=True)
-        axes = np.atleast_1d(axes)
-        data = df[df.metric == metric].assign(change=lambda t: t[column])
-        if levels:
+    for block in blocks:
+        column = "relative" if block["relative"] else "change"
+        data = df[df.metric == block["metric"]].assign(change=lambda t: t[column])
+        if block["levels"]:
             # A level below zero (e.g. a target overachieved) is not possible
-            base = data.planning_horizon.map(display[metric])
+            base = data.planning_horizon.map(display[block["metric"]])
             data = data.assign(change=(base + data.change).clip(lower=0))
-        limit = max(data.change.abs().max() * 1.45, 1e-9)
-        digits = 1 if relative or data.change.abs().max() < 20 else 0
-        # Definition of the metric, then the note of the figure, if any
-        notes = [METRIC_NOTES.get(metric), spec.get("note")]
-        if any(notes):
-            subfig.supxlabel(
-                "\n".join(textwrap.fill(n, 120) for n in notes if n),
-                fontsize=6.5,
-                color=TEXT_SECONDARY,
+        block["data"] = data
+        block["limit"] = max(data.change.abs().max() * 1.45, 1e-9)
+        # Range of the values with room for the labels on either side, which
+        # take about a quarter of a narrow panel each
+        low = min(data.change.min(), 0)
+        high = max(data.change.max(), 0)
+        if block["levels"]:
+            high = max(high, display[block["metric"]].max())
+            span = max(high / 0.7, 1e-9)
+            block["xlim"] = (-0.05 * span, high + 0.25 * span)
+        else:
+            pad = 0.65 * max(high - low, 1e-9)
+            block["xlim"] = (low - pad, high + pad)
+        block["digits"] = 1 if block["relative"] or data.change.abs().max() < 20 else 0
+
+    # Definition of each metric, then the note of the figure, if any
+    notes = [METRIC_NOTES.get(b["metric"]) for b in blocks] + [spec.get("note")]
+    if any(notes):
+        subfig.supxlabel(
+            "\n".join(textwrap.fill(n, 120) for n in dict.fromkeys(notes) if n),
+            fontsize=6.5,
+            color=TEXT_SECONDARY,
+        )
+    # Several blocks: blank lines that keep room for the block titles above
+    # the panels, which are not in the layout as they overhang their panels
+    subfig.suptitle(
+        "\n\n" if several else block_title(first),
+        x=0.0,
+        ha="left",
+        fontsize=8.5,
+        color=TEXT_PRIMARY,
+        fontweight="bold",
+    )
+
+    for ax, slot in zip(axes, slots):
+        if slot is None:
+            ax.axis("off")
+            continue
+        block, horizon = slot
+        metric, levels, relative = block["metric"], block["levels"], block["relative"]
+        name, unit = METRICS[metric]
+        suffix = "%" if relative else ""
+        data, limit, digits = block["data"], block["limit"], block["digits"]
+        if several and horizon == block["horizons"][0]:
+            # Above the year of the first panel of the block
+            ax.annotate(
+                block_title(block),
+                (0, 1),
+                xycoords="axes fraction",
+                xytext=(0, 30),
+                textcoords="offset points",
+                ha="left",
+                va="bottom",
+                fontsize=8.5,
+                color=TEXT_PRIMARY,
+                fontweight="bold",
+                annotation_clip=False,
+            ).set_in_layout(False)
+        d = data[data.planning_horizon == horizon]
+        tiny = d.change.abs() < 10 ** -(digits + 1)
+        if levels:
+            tiny = (d.change - display.loc[horizon, metric]).abs() < 10 ** -(digits + 1)
+        unchanged = tiny.all()
+        # Sections without any change are a note instead of rows at zero
+        still = set(tiny.groupby(d.section).all().loc[lambda t: t].index)
+        for (section, label), y in ys.items():
+            if section in still:
+                continue
+            if not section:
+                # The reference: its value where values are shown, else at zero
+                # with its value as the label
+                value = display.loc[horizon, metric]
+                ax.scatter(
+                    value if levels else 0,
+                    y,
+                    s=30,
+                    marker="D",
+                    color=TEXT_PRIMARY,
+                    edgecolor=SURFACE,
+                    linewidth=0.8,
+                    zorder=4,
+                )
+                if not levels:
+                    # Its value is in the panel header
+                    continue
+                ax.annotate(
+                    level(value, metric),
+                    (value, y),
+                    textcoords="offset points",
+                    xytext=(6, 0),
+                    ha="left",
+                    va="center",
+                    fontsize=value_size,
+                    color=TEXT_SECONDARY,
+                    bbox=dict(facecolor=SURFACE, edgecolor="none", pad=0.3),
+                    zorder=5,
+                ).set_in_layout(False)
+                continue
+            r = d[(d.section == section) & (d.sensitivity == label)].set_index("case")
+            values = r.change.to_dict()
+            if len(values) == 2:
+                ax.plot(
+                    [values["low"], values["high"]],
+                    [y, y],
+                    color=LINE_COLOR,
+                    linewidth=1.6,
+                    solid_capstyle="butt",
+                    zorder=2,
+                )
+            # A larger ring below a smaller square, so both stay visible
+            # however close the two cases are
+            if "low" in values:
+                ax.scatter(
+                    values["low"],
+                    y,
+                    s=48,
+                    facecolor=SURFACE,
+                    edgecolor=LOW_COLOR,
+                    linewidth=1.6,
+                    zorder=3,
+                )
+            if "high" in values:
+                ax.scatter(
+                    values["high"],
+                    y,
+                    s=20,
+                    marker="s",
+                    color=HIGH_COLOR,
+                    edgecolor=SURFACE,
+                    linewidth=0.6,
+                    zorder=4,
+                )
+            annotate_pair(
+                ax,
+                y,
+                values,
+                digits,
+                "" if compact else suffix,
+                sign=not levels,
+                fontsize=value_size,
             )
-        title = (
-            f"{name[0].upper()}{name[1:]} [{unit}]"
-            if levels
-            else f"Change in {name} from the baseline [{'%' if relative else unit}]"
-        )
-        subfig.suptitle(
-            title,
-            x=0.0,
-            ha="left",
-            fontsize=8.5,
-            color=TEXT_PRIMARY,
-            fontweight="bold",
-        )
 
-        for ax, horizon in zip(axes, horizons):
-            d = data[data.planning_horizon == horizon]
-            tiny = d.change.abs() < 10 ** -(digits + 1)
-            if levels:
-                tiny = (d.change - display.loc[horizon, metric]).abs() < 10 ** -(
-                    digits + 1
-                )
-            unchanged = tiny.all()
-            # Sections without any change are a note instead of rows at zero
-            still = set(tiny.groupby(d.section).all().loc[lambda t: t].index)
-            for (section, label), y in ys.items():
-                if section in still:
-                    continue
-                if not section:
-                    value = display.loc[horizon, metric]
-                    ax.scatter(
-                        value,
-                        y,
-                        s=30,
-                        marker="D",
-                        color=TEXT_PRIMARY,
-                        edgecolor=SURFACE,
-                        linewidth=0.8,
-                        zorder=4,
-                    )
-                    annotate_pair(ax, y, {"low": value}, digits, suffix, sign=False)
-                    continue
-                r = d[(d.section == section) & (d.sensitivity == label)].set_index(
-                    "case"
-                )
-                values = r.change.to_dict()
-                if len(values) == 2:
-                    ax.plot(
-                        [values["low"], values["high"]],
-                        [y, y],
-                        color=LINE_COLOR,
-                        linewidth=1.6,
-                        solid_capstyle="butt",
-                        zorder=2,
-                    )
-                # A larger ring below a smaller square, so both stay visible
-                # however close the two cases are
-                if "low" in values:
-                    ax.scatter(
-                        values["low"],
-                        y,
-                        s=48,
-                        facecolor=SURFACE,
-                        edgecolor=LOW_COLOR,
-                        linewidth=1.6,
-                        zorder=3,
-                    )
-                if "high" in values:
-                    ax.scatter(
-                        values["high"],
-                        y,
-                        s=20,
-                        marker="s",
-                        color=HIGH_COLOR,
-                        edgecolor=SURFACE,
-                        linewidth=0.6,
-                        zorder=4,
-                    )
-                annotate_pair(ax, y, values, digits, suffix, sign=not levels)
-
-            if not unchanged:
-                for section in still:
-                    rows_y = [y for (sec, _), y in ys.items() if sec == section]
-                    ax.text(
-                        0.5,
-                        np.mean(rows_y),
-                        spec["sections"][section].get(
-                            "unchanged_note", "No change in any run"
-                        ),
-                        transform=mtransforms.blended_transform_factory(
-                            ax.transAxes, ax.transData
-                        ),
-                        ha="center",
-                        va="center",
-                        fontsize=6.5,
-                        color=TEXT_SECONDARY,
-                        bbox=dict(facecolor=SURFACE, edgecolor="none", pad=2),
-                        zorder=5,
-                    )
-            if unchanged:
+        if not unchanged:
+            for section in still:
+                rows_y = [y for (sec, _), y in ys.items() if sec == section]
                 ax.text(
                     0.5,
-                    0.5,
-                    "No change in any run",
-                    transform=ax.transAxes,
+                    np.mean(rows_y),
+                    spec["sections"][section].get(
+                        "unchanged_note", "No change in any run"
+                    ),
+                    transform=mtransforms.blended_transform_factory(
+                        ax.transAxes, ax.transData
+                    ),
                     ha="center",
                     va="center",
                     fontsize=6.5,
@@ -537,135 +632,153 @@ def plot_sensitivity(
                     bbox=dict(facecolor=SURFACE, edgecolor="none", pad=2),
                     zorder=5,
                 )
+        if unchanged:
+            ax.text(
+                0.5,
+                0.5,
+                "No change in any run",
+                transform=ax.transAxes,
+                ha="center",
+                va="center",
+                fontsize=6.5,
+                color=TEXT_SECONDARY,
+                bbox=dict(facecolor=SURFACE, edgecolor="none", pad=2),
+                zorder=5,
+            )
 
-            # Zero: the reference, or the target where levels are distances
-            # from one
-            # Over the grid line at zero, below the range lines and markers
-            ax.axvline(0, color=ZERO, linewidth=0.8, zorder=1.9)
-            if levels:
-                top = max(data.change.max(), display[metric].max()) * 1.15
-                ax.set_xlim(-0.05 * top, top)
-            else:
-                ax.set_xlim(-limit, limit)
-            ax.set_ylim(y_min, y_max)
+        # Zero: the reference, or the target where levels are distances from
+        # one; over the grid line at zero, below the range lines and markers
+        ax.axvline(0, color=ZERO, linewidth=0.8, zorder=1.9)
+        if compact:
+            ax.set_xlim(*block["xlim"])
+            ax.xaxis.set_major_locator(MaxNLocator(nbins=3, steps=[1, 2, 2.5, 5, 10]))
+            ax.xaxis.set_major_formatter(
+                lambda v, _, levels=levels, suffix=suffix: (
+                    f"{v:,.0f}" if levels else signed(v, 0) + suffix
+                )
+            )
+        elif levels:
+            ax.set_xlim(*block["xlim"])
+            ax.xaxis.set_major_locator(MaxNLocator(nbins=4, steps=[1, 2, 2.5, 5, 10]))
+            ax.xaxis.set_major_formatter(lambda v, _: f"{v:,.0f}")
+        else:
+            ax.set_xlim(-limit, limit)
             ax.xaxis.set_major_locator(
                 MaxNLocator(nbins=4, steps=[1, 2, 2.5, 5, 10], symmetric=True)
             )
-            if levels:
-                ax.xaxis.set_major_locator(
-                    MaxNLocator(nbins=4, steps=[1, 2, 2.5, 5, 10])
+            ax.xaxis.set_major_formatter(
+                lambda v, _, limit=limit, suffix=suffix: (
+                    signed(v, 0 if limit >= 5 else 1) + suffix
                 )
-                ax.xaxis.set_major_formatter(lambda v, _: f"{v:,.0f}")
-            else:
-                ax.xaxis.set_major_formatter(
-                    lambda v, _: signed(v, 0 if limit >= 5 else 1) + suffix
-                )
-            style_axis(ax, "x")
-            ax.spines["bottom"].set_visible(True)
-            ax.spines["bottom"].set_color(AXIS)
-            ax.spines["bottom"].set_linewidth(0.6)
-            ref = references[(references.planning_horizon == horizon)]
-            ref = ref.set_index("section")[metric]
-            # Sections with different baselines (e.g. scenario sets of
-            # different model versions) show theirs on their heading row
-            # One reference for all sections (display_reference) otherwise
-            per_section = headings and len(references_by) > 1 and display is None
-            if display is not None:
-                ref = pd.Series(dict.fromkeys(ref.index, display.loc[horizon, metric]))
-            ax.set_title(
-                str(horizon),
-                loc="left" if per_section else "center",
-                fontsize=8,
-                color=TEXT_PRIMARY,
-                pad=4 if per_section else 14,
             )
-            if per_section:
-                trans = mtransforms.blended_transform_factory(
-                    ax.transAxes, ax.transData
-                )
-                # Once per run of sections that share a baseline
-                previous = None
-                for section, y in heads.items():
-                    if previous is not None and np.isclose(ref[section], previous):
-                        continue
-                    previous = ref[section]
-                    ax.text(
-                        1.0,
-                        y,
-                        f"Baseline {level(ref[section], metric)} {unit}",
-                        transform=trans,
-                        ha="right",
-                        va="top",
-                        fontsize=6.5,
-                        color=TEXT_SECONDARY,
-                        bbox=dict(facecolor=SURFACE, edgecolor="none", pad=1),
-                        zorder=5,
-                    )
-            else:
-                # Centred, so a header wider than the panel overhangs evenly
+        ax.set_ylim(y_min, y_max)
+        style_axis(ax, "x")
+        ax.spines["bottom"].set_visible(True)
+        ax.spines["bottom"].set_color(AXIS)
+        ax.spines["bottom"].set_linewidth(0.6)
+        ref = references[(references.planning_horizon == horizon)]
+        ref = ref.set_index("section")[metric]
+        # Sections with different baselines (e.g. scenario sets of different
+        # model versions) show theirs on their heading row; one reference for
+        # all sections (display_reference) otherwise
+        per_section = headings and len(references_by) > 1 and display is None
+        if display is not None:
+            ref = pd.Series(dict.fromkeys(ref.index, display.loc[horizon, metric]))
+        ax.set_title(
+            str(horizon),
+            loc="left" if per_section else "center",
+            fontsize=8,
+            color=TEXT_PRIMARY,
+            pad=4 if per_section else 14,
+        )
+        if per_section:
+            trans = mtransforms.blended_transform_factory(ax.transAxes, ax.transData)
+            # Once per run of sections that share a baseline
+            previous = None
+            for section, y in heads.items():
+                if previous is not None and np.isclose(ref[section], previous):
+                    continue
+                previous = ref[section]
                 ax.text(
-                    0.5,
-                    1.01,
-                    f"Target: {target_text(spec, display.loc[horizon], horizon)}"
-                    if levels
-                    else f"Baseline {level(ref.iloc[0], metric)} {unit}",
-                    transform=ax.transAxes,
-                    ha="center",
-                    va="bottom",
-                    fontsize=6.5,
-                    color=TEXT_SECONDARY,
-                )
-
-        axes[0].set_yticks(
-            list(ys.values()), [label for _, label in ys], color=TEXT_PRIMARY
-        )
-        # Case names below the label of rows that are not a lower and higher
-        # value, with the markers of their cases
-        for key, cases in names.items():
-            axes[0].annotate(
-                case_text(cases),
-                (0, ys[key]),
-                xycoords=("axes fraction", "data"),
-                xytext=(-3, -7),
-                textcoords="offset points",
-                ha="right",
-                va="top",
-                fontsize=6,
-                color=TEXT_SECONDARY,
-                annotation_clip=False,
-            ).set_in_layout(False)
-        trans = mtransforms.blended_transform_factory(
-            subfig.transSubfigure, axes[0].transData
-        )
-        for section, y in heads.items():
-            # Over the empty heading rows of the panels, not in the layout, so
-            # a long heading does not narrow the first panel
-            axes[0].text(
-                0.0,
-                y,
-                section,
-                transform=trans,
-                ha="left",
-                va="top",
-                fontsize=7.5,
-                fontweight="bold",
-                color=TEXT_SECONDARY,
-                linespacing=1.15,
-                zorder=6,
-            ).set_in_layout(False)
-            if "cases" in spec["sections"][section]:
-                axes[0].annotate(
-                    case_text(spec["sections"][section]["cases"]),
-                    (0.0, y),
-                    xycoords=trans,
-                    xytext=(0, -9.5 * (section.count("\n") + 1) - 1),
-                    textcoords="offset points",
-                    ha="left",
+                    1.0,
+                    y,
+                    f"Baseline {level(ref[section], metric)} {unit}",
+                    transform=trans,
+                    ha="right",
                     va="top",
                     fontsize=6.5,
                     color=TEXT_SECONDARY,
-                    zorder=6,
-                ).set_in_layout(False)
+                    bbox=dict(facecolor=SURFACE, edgecolor="none", pad=1),
+                    zorder=5,
+                )
+        else:
+            # Centred, so a header wider than the panel overhangs evenly
+            ax.text(
+                0.5,
+                1.01,
+                f"Target: {target_text(spec, display.loc[horizon], horizon)}"
+                if levels
+                else f"Baseline {level(ref.iloc[0], metric)} {unit}",
+                transform=ax.transAxes,
+                ha="center",
+                va="bottom",
+                fontsize=6.5,
+                color=TEXT_SECONDARY,
+            )
+
+    axes[0].set_yticks(
+        list(ys.values()),
+        [label for _, label in ys],
+        color=TEXT_PRIMARY,
+        fontsize=7.5 if compact else None,
+    )
+    # Case names below the label of rows that are not a lower and higher value,
+    # with the markers of their cases
+    for key, cases in names.items():
+        axes[0].annotate(
+            case_text(cases),
+            (0, ys[key]),
+            xycoords=("axes fraction", "data"),
+            xytext=(-3, -7),
+            textcoords="offset points",
+            ha="right",
+            va="top",
+            fontsize=6,
+            color=TEXT_SECONDARY,
+            annotation_clip=False,
+        ).set_in_layout(False)
+    trans = mtransforms.blended_transform_factory(
+        subfig.transSubfigure, axes[0].transData
+    )
+    for section, y in heads.items():
+        # Over the empty heading rows of the panels, not in the layout, so a
+        # long heading does not narrow the first panel
+        axes[0].text(
+            0.0,
+            y,
+            section,
+            transform=trans,
+            ha="left",
+            va="top",
+            fontsize=7.5,
+            fontweight="bold",
+            color=TEXT_SECONDARY,
+            linespacing=1.15,
+            zorder=6,
+        ).set_in_layout(False)
+        if "cases" in spec["sections"][section]:
+            axes[0].annotate(
+                case_text(spec["sections"][section]["cases"]),
+                (0.0, y),
+                xycoords=trans,
+                xytext=(0, -9.5 * (section.count("\n") + 1) - 1),
+                textcoords="offset points",
+                ha="left",
+                va="top",
+                fontsize=6.5,
+                color=TEXT_SECONDARY,
+                zorder=6,
+            ).set_in_layout(False)
 
     handles = [
         Line2D(
@@ -966,11 +1079,12 @@ def main(argv: list[str] | None = None) -> None:
         if "order_like" in spec and order is None:
             raise ValueError(f"order_like of {name} names no earlier figure.")
         fig = plot_sensitivity(df, references, spec, display, order)
+        first = metric_blocks(spec)[0]
         orders[name] = order or row_order(
             df,
             list(spec["sections"]),
-            spec.get("metrics", list(METRICS))[0],
-            "relative" if spec.get("relative") else "change",
+            first["metric"],
+            "relative" if first["relative"] else "change",
         )
         save(fig, out, name, df.round({"change": 3, "relative": 3}))
 
