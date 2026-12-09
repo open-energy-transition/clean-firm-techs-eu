@@ -113,8 +113,9 @@ def save(fig: plt.Figure, out: Path, name: str, table: pd.DataFrame) -> None:
 
 def load_metrics(folder: Path) -> pd.DataFrame:
     """
-    Returns total system cost (bn EUR/a) and net CO2 emissions (MtCO2/a) per
-    run and planning horizon of a scenario set.
+    Returns total system cost (bn EUR/a), cost per unit of final energy
+    demand (EUR/kWh) and net CO2 emissions (MtCO2/a) per run and planning
+    horizon of a scenario set.
     """
     costs = pd.read_csv(folder / "system_costs.csv")
     costs = costs.set_index(["scenario", "planning_horizon"])
@@ -124,9 +125,19 @@ def load_metrics(folder: Path) -> pd.DataFrame:
         raise ValueError(
             f"Unexpected unit of the CO2 balance in {folder}: {set(co2.unit)}"
         )
+    statistics = pd.read_csv(folder / "statistics_summary.csv")
+    demand = statistics[statistics.statistic == "demand"]
+    if set(demand.unit) != {"TWh"}:
+        raise ValueError(
+            f"Unexpected unit of the demand in {folder}: {set(demand.unit)}"
+        )
+    demand = demand.groupby(["scenario", "planning_horizon"]).value.sum()
+    total = costs[["Capex", "Opex", "CO2 cap penalty"]].sum(axis=1)
     return pd.DataFrame(
         {
-            "total_costs": costs[["Capex", "Opex", "CO2 cap penalty"]].sum(axis=1),
+            "total_costs": total,
+            # bn EUR / TWh = EUR/kWh, times 1000 for EUR/MWh
+            "cost_per_energy": total / demand.reindex(total.index) * 1e3,
             "co2_emissions": co2.groupby(["scenario", "planning_horizon"]).value.sum(),
         }
     )
@@ -188,24 +199,52 @@ def sensitivity_changes(
     return pd.concat(rows, ignore_index=True), pd.concat(references).reset_index()
 
 
-def row_order(df: pd.DataFrame, sections: list[str]) -> list[tuple[str, str]]:
-    """Returns the (section, row) pairs, sorted by the mean cost spread within a section."""
-    cost = df[df.metric == "total_costs"]
-    spread = cost.groupby(["section", "sensitivity", "planning_horizon"]).change.agg(
-        lambda c: c.max() - c.min() if len(c) > 1 else abs(c.iloc[0])
+def row_order(
+    df: pd.DataFrame, sections: list[str], metric: str, column: str = "change"
+) -> list[tuple[str, str]]:
+    """
+    Returns the (section, row) pairs, sorted within a section by the largest
+    change of a row (low or high run) in a metric, averaged over the horizons.
+    """
+    cost = df[df.metric == metric]
+    size = (
+        cost.assign(size=cost[column].abs())
+        .groupby(["section", "sensitivity", "planning_horizon"])["size"]
+        .max()
+        .groupby(["section", "sensitivity"])
+        .mean()
     )
-    spread = spread.groupby(["section", "sensitivity"]).mean()
     return [
         (section, label)
         for section in sections
-        for label in spread.loc[section].sort_values(ascending=False).index
+        for label in size.loc[section].sort_values(ascending=False).index
     ]
 
 
 # --- sensitivity figure -------------------------------------------------------
 
+# Definition of a metric, written below its panels
+METRIC_NOTES = {
+    "cost_per_energy": (
+        "Cost per unit of final energy: total system cost (Capex + Opex + CO2 cap "
+        "penalty) divided by final energy demand\n(heat, industry and agriculture, "
+        "power, transport), which is the same in all runs of a scenario set"
+    ),
+}
+
+
+# Decimals of the reference values of a metric (default 0)
+LEVEL_DIGITS = {"cost_per_energy": 1}
+
+
+def level(value: float, metric: str) -> str:
+    """Formats a reference value of a metric."""
+    return f"{value:,.{LEVEL_DIGITS.get(metric, 0)}f}"
+
+
 METRICS = {
     "total_costs": ("total system cost (incl. CO2 cap penalty)", "bn EUR/a"),
+    "cost_per_energy": ("cost per unit of final energy", "EUR/MWh"),
     "co2_emissions": ("net CO2 emissions", "MtCO2/a"),
 }
 
@@ -224,11 +263,11 @@ def y_positions(order: list[tuple[str, str]], headings: bool) -> tuple[dict, dic
 
 
 def annotate_pair(
-    ax: plt.Axes, y: float, values: dict[str, float], digits: int
+    ax: plt.Axes, y: float, values: dict[str, float], digits: int, suffix: str = ""
 ) -> None:
     """Writes the values of a row outwards of its markers, once if they coincide."""
     items = sorted(values.items(), key=lambda kv: kv[1])
-    texts = [signed(v, digits) for _, v in items]
+    texts = [signed(v, digits) + suffix for _, v in items]
     style = dict(
         textcoords="offset points", va="center", fontsize=6.5, color=TEXT_SECONDARY
     )
@@ -248,28 +287,37 @@ def plot_sensitivity(
     """
     horizons = [int(h) for h in spec["horizons"]]
     sections = list(spec["sections"])
-    order = row_order(df, sections)
+    metrics = {m: METRICS[m] for m in spec.get("metrics", list(METRICS))}
+    # Percent change from the reference instead of absolute change
+    relative = spec.get("relative", False)
+    column = "relative" if relative else "change"
+    suffix = "%" if relative else ""
+    order = row_order(df, sections, next(iter(metrics)), column)
     headings = len(sections) > 1
+    # Sections against different reference runs show their baseline each
+    references_by = {(s["set"], s["reference"]) for s in spec["sections"].values()}
     ys, heads = y_positions(order, headings)
     y_min = min(ys.values()) - 0.6
     y_max = (max(heads.values()) + 0.6) if headings else 0.6
     legend = spec.get("legend", {"low": "Low case", "high": "High case"})
 
-    height = 0.85 + 2 * (0.24 * (y_max - y_min) + 0.55)
+    height = 0.85 + len(metrics) * (0.24 * (y_max - y_min) + 0.55)
     fig = plt.figure(
         figsize=(PAGE_WIDTH, height), facecolor=SURFACE, layout="constrained"
     )
-    subfigs = fig.subfigures(len(METRICS), 1, hspace=0.04)
+    subfigs = fig.subfigures(len(metrics), 1, hspace=0.04, squeeze=False).ravel()
 
-    for subfig, (metric, (name, unit)) in zip(subfigs, METRICS.items()):
+    for subfig, (metric, (name, unit)) in zip(subfigs, metrics.items()):
         subfig.set_facecolor(SURFACE)
         axes = subfig.subplots(1, len(horizons), sharex=True, sharey=True)
         axes = np.atleast_1d(axes)
-        data = df[df.metric == metric]
+        data = df[df.metric == metric].assign(change=lambda t: t[column])
         limit = max(data.change.abs().max() * 1.45, 1e-9)
-        digits = 0 if data.change.abs().max() >= 20 else 1
+        digits = 1 if relative or data.change.abs().max() < 20 else 0
+        if metric in METRIC_NOTES:
+            subfig.supxlabel(METRIC_NOTES[metric], fontsize=6.5, color=TEXT_SECONDARY)
         subfig.suptitle(
-            f"Change in {name} from the baseline [{unit}]",
+            f"Change in {name} from the baseline [{'%' if relative else unit}]",
             x=0.0,
             ha="left",
             fontsize=8.5,
@@ -279,8 +327,13 @@ def plot_sensitivity(
 
         for ax, horizon in zip(axes, horizons):
             d = data[data.planning_horizon == horizon]
-            unchanged = (d.change.abs() < 10 ** -(digits + 1)).all()
-            for (section, label), y in ys.items() if not unchanged else []:
+            tiny = d.change.abs() < 10 ** -(digits + 1)
+            unchanged = tiny.all()
+            # Sections without any change are a note instead of rows at zero
+            still = set(tiny.groupby(d.section).all().loc[lambda t: t].index)
+            for (section, label), y in ys.items():
+                if section in still:
+                    continue
                 r = d[(d.section == section) & (d.sensitivity == label)].set_index(
                     "case"
                 )
@@ -320,8 +373,27 @@ def plot_sensitivity(
                         linewidth=0.8,
                         zorder=3,
                     )
-                annotate_pair(ax, y, values, digits)
+                annotate_pair(ax, y, values, digits, suffix)
 
+            if not unchanged:
+                for section in still:
+                    rows_y = [y for (sec, _), y in ys.items() if sec == section]
+                    ax.text(
+                        0.5,
+                        np.mean(rows_y),
+                        spec["sections"][section].get(
+                            "unchanged_note", "No change in any run"
+                        ),
+                        transform=mtransforms.blended_transform_factory(
+                            ax.transAxes, ax.transData
+                        ),
+                        ha="center",
+                        va="center",
+                        fontsize=6.5,
+                        color=TEXT_SECONDARY,
+                        bbox=dict(facecolor=SURFACE, edgecolor="none", pad=2),
+                        zorder=5,
+                    )
             if unchanged:
                 ax.text(
                     0.5,
@@ -342,28 +414,58 @@ def plot_sensitivity(
             ax.xaxis.set_major_locator(
                 MaxNLocator(nbins=4, steps=[1, 2, 2.5, 5, 10], symmetric=True)
             )
-            ax.xaxis.set_major_formatter(lambda v, _: signed(v, 0 if limit >= 5 else 1))
+            ax.xaxis.set_major_formatter(
+                lambda v, _: signed(v, 0 if limit >= 5 else 1) + suffix
+            )
             style_axis(ax, "x")
             ax.spines["bottom"].set_visible(True)
             ax.spines["bottom"].set_color(AXIS)
             ax.spines["bottom"].set_linewidth(0.6)
             ref = references[(references.planning_horizon == horizon)]
-            ref_text = ", ".join(
-                f"{v:,.0f}" for v in ref.drop_duplicates(metric)[metric]
-            )
+            ref = ref.set_index("section")[metric]
+            # Sections with different baselines (e.g. scenario sets of
+            # different model versions) show theirs on their heading row
+            per_section = headings and len(references_by) > 1
             ax.set_title(
-                str(horizon), loc="left", fontsize=8, color=TEXT_PRIMARY, pad=12
+                str(horizon),
+                loc="left",
+                fontsize=8,
+                color=TEXT_PRIMARY,
+                pad=4 if per_section else 12,
             )
-            ax.text(
-                0,
-                1.01,
-                f"Baseline {ref_text} {unit}",
-                transform=ax.transAxes,
-                ha="left",
-                va="bottom",
-                fontsize=6.5,
-                color=TEXT_SECONDARY,
-            )
+            if per_section:
+                trans = mtransforms.blended_transform_factory(
+                    ax.transAxes, ax.transData
+                )
+                # Once per run of sections that share a baseline
+                previous = None
+                for section, y in heads.items():
+                    if previous is not None and np.isclose(ref[section], previous):
+                        continue
+                    previous = ref[section]
+                    ax.text(
+                        1.0,
+                        y,
+                        f"Baseline {level(ref[section], metric)} {unit}",
+                        transform=trans,
+                        ha="right",
+                        va="center",
+                        fontsize=6.5,
+                        color=TEXT_SECONDARY,
+                        bbox=dict(facecolor=SURFACE, edgecolor="none", pad=1),
+                        zorder=5,
+                    )
+            else:
+                ax.text(
+                    0,
+                    1.01,
+                    f"Baseline {level(ref.iloc[0], metric)} {unit}",
+                    transform=ax.transAxes,
+                    ha="left",
+                    va="bottom",
+                    fontsize=6.5,
+                    color=TEXT_SECONDARY,
+                )
 
         axes[0].set_yticks(
             list(ys.values()), [label for _, label in ys], color=TEXT_PRIMARY

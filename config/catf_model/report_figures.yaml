@@ -19,10 +19,47 @@ sets:
 
 # Change of total system cost (Capex + Opex + CO2 cap penalty) and net CO2
 # emissions from a reference run. One figure per entry; rows are grouped in
-# sections and sorted by the mean spread of the cost change within a section.
+# sections and sorted within a section by the largest cost change of a row.
+# A section can set unchanged_note, shown in a panel where none of its runs
+# changes.
 # A row is [low run, high run] or {low: run, high: run} with either left out. A
 # run of another scenario set than the section's is written as set:run.
+# metrics: any of total_costs, cost_per_energy (total system cost per MWh of
+# final energy demand) and co2_emissions (default total_costs and
+# co2_emissions); relative: true plots the change in percent.
 sensitivity:
+  sensitivity_cost_per_energy:
+    metrics: [cost_per_energy]
+    relative: true
+    horizons: [2030, 2040, 2050]
+    legend: {low: Lower cost or price, high: Higher cost or price}
+    sections:
+      Established technology costs:
+        set: established
+        reference: baseline
+        rows:
+          Wind investment: [low-wind, high-wind]
+          Solar investment: [low-solar, high-solar]
+          Battery investment: [low-battery, high-battery]
+          Gas plant investment: [low-gas, high-gas]
+          Biomass plant investment: [low-biomass, high-biomass]
+          Gas fuel price: [low-gas-fuel, high-gas-fuel]
+      CO2 price:
+        set: established
+        reference: baseline
+        rows:
+          "Ceiling 500 instead of 1,000 EUR/tCO2": {low: "lower-co2-price:baseline"}
+      # Against the baseline of the advanced set, a newer model version
+      Advanced technologies:
+        set: advanced
+        reference: baseline
+        unchanged_note: "Not buildable\nbefore 2040"
+        rows:
+          New-build nuclear: [low-nuclear, high-nuclear]
+          Enhanced geothermal: [low-geothermal, high-geothermal]
+          Hydrogen (electrolysis, fuel cells): [low-hydrogen, high-hydrogen]
+          Carbon capture (CCS, DAC): [low-ccs, high-ccs]
+          Iron-air storage: [low-iron-air, high-iron-air]
   sensitivity_baseline:
     horizons: [2030, 2040, 2050]
     legend: {low: Lower cost or price, high: Higher cost or price}
