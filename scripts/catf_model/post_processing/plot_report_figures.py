@@ -837,13 +837,27 @@ def plot_sensitivity(
         per_section = headings and len(references_by) > 1 and display is None
         if display is not None:
             ref = pd.Series(dict.fromkeys(ref.index, display.loc[horizon, metric]))
-        ax.set_title(
-            str(horizon),
-            loc="left" if per_section else "center",
-            fontsize=8,
-            color=TEXT_PRIMARY,
-            pad=4 if per_section else 22 if two_line else 14,
-        )
+        if line_labels:
+            # Over the baseline line, which the labels along it name
+            ax.annotate(
+                str(horizon),
+                (0, 1),
+                xycoords=("data", "axes fraction"),
+                xytext=(0, 14),
+                textcoords="offset points",
+                ha="center",
+                va="bottom",
+                fontsize=8,
+                color=TEXT_PRIMARY,
+            )
+        else:
+            ax.set_title(
+                str(horizon),
+                loc="left" if per_section else "center",
+                fontsize=8,
+                color=TEXT_PRIMARY,
+                pad=4 if per_section else 22 if two_line else 14,
+            )
         if per_section:
             trans = mtransforms.blended_transform_factory(ax.transAxes, ax.transData)
             # Once per run of sections that share a baseline
