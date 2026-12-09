@@ -75,7 +75,7 @@ def add_brownfield(
         lower=n.links.loc[dc_i, "p_nom_min"]
     )
 
-    for c in n_p.components[["Link", "Generator", "Store"]]:
+    for c in n_p.components[["Link", "Generator", "Store", "StorageUnit"]]:
         if c.static.empty:
             continue
         attr = "e" if c.name == "Store" else "p"
