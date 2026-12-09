@@ -323,21 +323,24 @@ def case_key(cases: list[str], bars: bool, fontsize: float) -> HPacker:
     return HPacker(children=items, pad=0, sep=0, align="baseline")
 
 
-def line_label(ax: plt.Axes, x: float, y_top: float, text: str) -> None:
-    """Writes text upwards along the vertical line at x, from the top down."""
-    ax.annotate(
-        text,
-        (x, y_top),
-        textcoords="offset points",
-        xytext=(2, -2),
-        rotation=90,
-        ha="left",
-        va="top",
-        fontsize=6,
-        color=TEXT_SECONDARY,
-        linespacing=1.1,
-        zorder=5,
-    ).set_in_layout(False)
+def line_label(ax: plt.Axes, x: float, y_top: float, name: str, value: str) -> None:
+    """
+    Writes the name of the vertical line at x upwards on its left and its value
+    on its right in a smaller font, both from the top down.
+    """
+    for text, side, size in ((name, -1, 6), (value, 1, 5)):
+        ax.annotate(
+            text,
+            (x, y_top),
+            textcoords="offset points",
+            xytext=(2 * side, -2),
+            rotation=90,
+            ha="left" if side > 0 else "right",
+            va="top",
+            fontsize=size,
+            color=TEXT_SECONDARY,
+            zorder=5,
+        ).set_in_layout(False)
 
 
 def place_key(ax: plt.Axes, key: HPacker, xy, xycoords, offset, alignment) -> None:
@@ -773,7 +776,7 @@ def plot_sensitivity(
             )
             if line_labels:
                 target_name = target_text(spec, display.loc[horizon], horizon)
-                line_label(ax, target, y_max, f"Target met\n({target_name})")
+                line_label(ax, target, y_max, "Target met", target_name)
             else:
                 ax.annotate(
                     "Target\nmet",
@@ -794,9 +797,10 @@ def plot_sensitivity(
                 ax,
                 0,
                 y_max,
-                f"Baseline\n+{level(value, metric)} Mt"
+                "Baseline",
+                f"+{level(value, metric)} Mt"
                 if block.get("target_line")
-                else f"Baseline\n{level(value, metric)} {unit}",
+                else f"{level(value, metric)} {unit}",
             )
         if compact:
             ax.set_xlim(*block["xlim"])
