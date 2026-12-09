@@ -17,18 +17,24 @@ sets:
   # compares it with the baseline of that set.
   lower-co2-price: results/catf-co2-500/comparison_plots/advanced
 
-# Change of total system cost (Capex + Opex + CO2 cap penalty) and net CO2
-# emissions from a reference run. One figure per entry; rows are grouped in
-# sections and sorted within a section by the largest cost change of a row.
-# A section can set unchanged_note, shown in a panel where none of its runs
-# changes.
+# Price (EUR/tCO2) at which the CO2 load sink of a set takes emissions above
+# the cap (default 1000), to get those emissions from the CO2 cap penalty
+co2_price_ceiling:
+  lower-co2-price: 500
+
+# Change of a metric from a reference run. One figure per entry; rows are
+# grouped in sections and sorted within a section by the largest change of a
+# row (or in the order of an earlier figure, order_like). A section can set cases
+# (the values of the ring and the square of all its rows, shown below the
+# heading) and unchanged_note, shown in a panel where none of its runs changes.
 # A row is [low run, high run] or {low: run, high: run} with either left out,
-# or {case name: run, case name: run} for two cases that are not a lower and
-# higher value of one assumption (the names are shown below the row label). A
-# run of another scenario set than the section's is written as set:run.
+# or {case name: run[, case name: run]}, whose names are shown below the row
+# label. A run of another scenario set than the section's is written as
+# set:run.
 # metrics: any of total_costs, cost_per_energy (total system cost per MWh of
-# final energy demand) and co2_emissions (default total_costs and
-# co2_emissions); relative: true plots the change in percent.
+# final energy demand), co2_emissions and co2_target_miss (emissions above the
+# CO2 cap) (default all); relative: true plots the change in percent; levels:
+# true plots the value of display_reference plus the change of each run.
 # display_reference (set:run) shows the reference value of that run alone in
 # the panel headers, for sections whose reference runs are expected to be the
 # same once solved with the same model version; the changes stay relative to
@@ -48,7 +54,7 @@ sensitivity:
     note: >-
       Advanced technologies are not available in the baseline; each row shows
       the change when one is made available at its lower or higher cost.
-    sections:
+    sections: &sections
       # All established technology costs are scaled by 0.75 and 1.33
       "Established technologies,\nalready in the baseline":
         set: established
@@ -94,41 +100,21 @@ sensitivity:
           Hydrogen (electrolysis, fuel cells): [low-hydrogen, high-hydrogen]
           Carbon capture (CCS, DAC): [low-ccs, high-ccs]
           Iron-air storage: [low-iron-air, high-iron-air]
-  sensitivity_baseline:
-    horizons: [2030, 2040, 2050]
-    legend: {low: Lower cost or price, high: Higher cost or price}
-    sections:
-      Established technology costs:
-        set: established
-        reference: baseline
-        rows:
-          Wind investment: [low-wind, high-wind]
-          Solar investment: [low-solar, high-solar]
-          Battery investment: [low-battery, high-battery]
-          Gas plant investment: [low-gas, high-gas]
-          Biomass plant investment: [low-biomass, high-biomass]
-          Gas fuel price: [low-gas-fuel, high-gas-fuel]
-      CO2 price:
-        set: established
-        reference: baseline
-        rows:
-          # Once co2-sink-500 is solved in the sensitivity set, use
-          # {low: co2-sink-500} instead.
-          "Ceiling 500 instead of 1,000 EUR/tCO2": {low: "lower-co2-price:baseline"}
-  sensitivity_advanced:
-    # Advanced technologies are only buildable from 2040
+  sensitivity_co2_target_miss:
+    metrics: [co2_target_miss]
+    # Emissions above the cap, as values: the baseline plus the change of each
+    # run from the baseline of its section. 2030 has no cap.
+    levels: true
     horizons: [2040, 2050]
-    legend: {low: Lower cost, high: Higher cost}
-    sections:
-      Advanced technologies:
-        set: advanced
-        reference: baseline
-        rows:
-          New-build nuclear: [low-nuclear, high-nuclear]
-          Enhanced geothermal: [low-geothermal, high-geothermal]
-          Hydrogen (electrolysis, fuel cells): [low-hydrogen, high-hydrogen]
-          Carbon capture (CCS, DAC): [low-ccs, high-ccs]
-          Iron-air storage: [low-iron-air, high-iron-air]
+    display_reference: advanced:baseline
+    # Same rows in the same order as the cost figure
+    order_like: sensitivity_cost_per_energy
+    legend: {low: Lower value, high: Higher value}
+    note: >-
+      Advanced technologies are not available in the baseline; each row shows
+      emissions when one is made available at its lower or higher cost. Dashed
+      line: baseline.
+    sections: *sections
 
 # Change of the electricity and heat supply from the reference run, one panel
 # per advanced technology, with the lower-cost runs in the top row and the

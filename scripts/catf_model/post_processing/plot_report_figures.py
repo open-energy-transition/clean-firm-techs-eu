@@ -19,10 +19,13 @@ of Snakemake::
 Two kinds of figures are made, each as PNG and PDF, with the plotted values
 as CSV:
 
-- sensitivity: the change of total system cost (Capex + Opex + CO2 cap
-  penalty) and net CO2 emissions of the low and high run of each row from the
-  reference run, in absolute terms, one panel per metric and planning horizon.
-  Net emissions are the sum of the CO2 balance of the energy balance summary.
+- sensitivity: the change of a metric of the low and high run of each row from
+  the reference run, in absolute terms or percent, one panel per metric and
+  planning horizon, or the value of the metric with the change of each run
+  applied to one reference (levels). Metrics are total system cost (Capex +
+  Opex + CO2 cap penalty), cost per unit of final energy, net CO2 emissions (the
+  sum of the CO2 balance of the energy balance summary) and emissions above the
+  CO2 target (the CO2 cap penalty divided by the CO2 price ceiling of the set).
 - mix change: the change of the electricity and heat supply of the low-cost
   (top row) and high-cost (bottom row) run of each advanced technology from
   the reference run, per planning horizon. Supply is the positive balance of a
@@ -112,11 +115,12 @@ def save(fig: plt.Figure, out: Path, name: str, table: pd.DataFrame) -> None:
 # --- data ---------------------------------------------------------------------
 
 
-def load_metrics(folder: Path) -> pd.DataFrame:
+def load_metrics(folder: Path, co2_price: float = 1000) -> pd.DataFrame:
     """
     Returns total system cost (bn EUR/a), cost per unit of final energy
-    demand (EUR/kWh) and net CO2 emissions (MtCO2/a) per run and planning
-    horizon of a scenario set.
+    demand (EUR/MWh), net CO2 emissions and emissions above the CO2 target
+    (MtCO2/a) per run and planning horizon of a scenario set, whose CO2 load
+    sink takes emissions above the cap at co2_price (EUR/tCO2).
     """
     costs = pd.read_csv(folder / "system_costs.csv")
     costs = costs.set_index(["scenario", "planning_horizon"])
@@ -140,6 +144,8 @@ def load_metrics(folder: Path) -> pd.DataFrame:
             # bn EUR / TWh = EUR/kWh, times 1000 for EUR/MWh
             "cost_per_energy": total / demand.reindex(total.index) * 1e3,
             "co2_emissions": co2.groupby(["scenario", "planning_horizon"]).value.sum(),
+            # bn EUR / (EUR/t) = 1e9 t, times 1000 for Mt
+            "co2_target_miss": costs["CO2 cap penalty"] * 1e3 / co2_price,
         }
     )
 
@@ -246,6 +252,11 @@ METRIC_NOTES = {
         "penalty) divided by final energy demand\n(heat, industry and agriculture, "
         "power, transport) of the same run"
     ),
+    "co2_target_miss": (
+        "Emissions above the CO2 target: net CO2 emissions above the cap (10% of "
+        "1990 emissions in 2040, net zero in 2050), emitted at the CO2 price "
+        "ceiling; 0 means the target is met"
+    ),
 }
 
 
@@ -262,6 +273,7 @@ METRICS = {
     "total_costs": ("total system cost (incl. CO2 cap penalty)", "bn EUR/a"),
     "cost_per_energy": ("cost per unit of final energy", "EUR/MWh"),
     "co2_emissions": ("net CO2 emissions", "MtCO2/a"),
+    "co2_target_miss": ("emissions above the CO2 target", "MtCO2/a"),
 }
 
 
@@ -296,13 +308,26 @@ def case_text(cases: list[str]) -> str:
 
 
 def annotate_pair(
-    ax: plt.Axes, y: float, values: dict[str, float], digits: int, suffix: str = ""
+    ax: plt.Axes,
+    y: float,
+    values: dict[str, float],
+    digits: int,
+    suffix: str = "",
+    sign: bool = True,
 ) -> None:
     """Writes the values of a row outwards of its markers, once if they coincide."""
     items = sorted(values.items(), key=lambda kv: kv[1])
-    texts = [signed(v, digits) + suffix for _, v in items]
+    texts = [
+        (signed(v, digits) if sign else f"{v:,.{digits}f}") + suffix for _, v in items
+    ]
     style = dict(
-        textcoords="offset points", va="center", fontsize=6.5, color=TEXT_SECONDARY
+        textcoords="offset points",
+        va="center",
+        fontsize=6.5,
+        color=TEXT_SECONDARY,
+        # Lines of the panel pass behind the value
+        bbox=dict(facecolor=SURFACE, edgecolor="none", pad=0.3),
+        zorder=5,
     )
     if len(items) == 1 or texts[0] == texts[-1]:
         ax.annotate(texts[-1], (items[-1][1], y), xytext=(6, 0), ha="left", **style)
@@ -316,10 +341,12 @@ def plot_sensitivity(
     references: pd.DataFrame,
     spec: dict,
     display: pd.DataFrame | None = None,
+    order: list[tuple[str, str]] | None = None,
 ) -> plt.Figure:
     """
     Draws one panel per metric (rows) and planning horizon (columns) with the
-    change of the low and high run of each sensitivity from its reference.
+    change of the low and high run of each sensitivity from its reference, with
+    the rows in order (default: sorted by the change in the first metric).
     """
     horizons = [int(h) for h in spec["horizons"]]
     sections = list(spec["sections"])
@@ -328,7 +355,12 @@ def plot_sensitivity(
     relative = spec.get("relative", False)
     column = "relative" if relative else "change"
     suffix = "%" if relative else ""
-    order = row_order(df, sections, next(iter(metrics)), column)
+    # Values of the metric, as the reference (display) plus the change of each
+    # run from the reference of its section, instead of changes
+    levels = spec.get("levels", False)
+    if levels and (display is None or relative):
+        raise ValueError("levels takes display_reference and no relative.")
+    order = order or row_order(df, sections, next(iter(metrics)), column)
     headings = len(sections) > 1
     # Sections against different reference runs show their baseline each
     references_by = {(s["set"], s["reference"]) for s in spec["sections"].values()}
@@ -359,6 +391,10 @@ def plot_sensitivity(
         axes = subfig.subplots(1, len(horizons), sharex=True, sharey=True)
         axes = np.atleast_1d(axes)
         data = df[df.metric == metric].assign(change=lambda t: t[column])
+        if levels:
+            # A level below zero (e.g. a target overachieved) is not possible
+            base = data.planning_horizon.map(display[metric])
+            data = data.assign(change=(base + data.change).clip(lower=0))
         limit = max(data.change.abs().max() * 1.45, 1e-9)
         digits = 1 if relative or data.change.abs().max() < 20 else 0
         # Definition of the metric, then the note of the figure, if any
@@ -369,8 +405,13 @@ def plot_sensitivity(
                 fontsize=6.5,
                 color=TEXT_SECONDARY,
             )
+        title = (
+            f"{name[0].upper()}{name[1:]} [{unit}]"
+            if levels
+            else f"Change in {name} from the baseline [{'%' if relative else unit}]"
+        )
         subfig.suptitle(
-            f"Change in {name} from the baseline [{'%' if relative else unit}]",
+            title,
             x=0.0,
             ha="left",
             fontsize=8.5,
@@ -381,6 +422,10 @@ def plot_sensitivity(
         for ax, horizon in zip(axes, horizons):
             d = data[data.planning_horizon == horizon]
             tiny = d.change.abs() < 10 ** -(digits + 1)
+            if levels:
+                tiny = (d.change - display.loc[horizon, metric]).abs() < 10 ** -(
+                    digits + 1
+                )
             unchanged = tiny.all()
             # Sections without any change are a note instead of rows at zero
             still = set(tiny.groupby(d.section).all().loc[lambda t: t].index)
@@ -423,7 +468,7 @@ def plot_sensitivity(
                         linewidth=0.6,
                         zorder=4,
                     )
-                annotate_pair(ax, y, values, digits, suffix)
+                annotate_pair(ax, y, values, digits, suffix, sign=not levels)
 
             if not unchanged:
                 for section in still:
@@ -459,14 +504,32 @@ def plot_sensitivity(
                 )
 
             ax.axvline(0, color=ZERO, linewidth=0.8, zorder=1.5)
-            ax.set_xlim(-limit, limit)
+            if levels:
+                top = data.change.max() * 1.15
+                ax.set_xlim(-0.05 * top, top)
+                # The reference, which the rows move from
+                ax.axvline(
+                    display.loc[horizon, metric],
+                    color=ZERO,
+                    linewidth=0.8,
+                    linestyle=(0, (3, 2)),
+                    zorder=1.5,
+                )
+            else:
+                ax.set_xlim(-limit, limit)
             ax.set_ylim(y_min, y_max)
             ax.xaxis.set_major_locator(
                 MaxNLocator(nbins=4, steps=[1, 2, 2.5, 5, 10], symmetric=True)
             )
-            ax.xaxis.set_major_formatter(
-                lambda v, _: signed(v, 0 if limit >= 5 else 1) + suffix
-            )
+            if levels:
+                ax.xaxis.set_major_locator(
+                    MaxNLocator(nbins=4, steps=[1, 2, 2.5, 5, 10])
+                )
+                ax.xaxis.set_major_formatter(lambda v, _: f"{v:,.0f}")
+            else:
+                ax.xaxis.set_major_formatter(
+                    lambda v, _: signed(v, 0 if limit >= 5 else 1) + suffix
+                )
             style_axis(ax, "x")
             ax.spines["bottom"].set_visible(True)
             ax.spines["bottom"].set_color(AXIS)
@@ -853,15 +916,30 @@ def main(argv: list[str] | None = None) -> None:
         for spec in config["sensitivity"].values()
         if "display_reference" in spec
     }
-    metrics = {name: load_metrics(sets[name]) for name in sorted(used)}
+    co2_prices = config.get("co2_price_ceiling", {})
+    metrics = {
+        name: load_metrics(sets[name], co2_prices.get(name, 1000))
+        for name in sorted(used)
+    }
 
+    orders = {}
     for name, spec in config["sensitivity"].items():
         df, references = sensitivity_changes(spec, metrics)
         display = None
         if "display_reference" in spec:
             run_set, run = resolve(spec["display_reference"], "")
             display = metrics[run_set].loc[run]
-        fig = plot_sensitivity(df, references, spec, display)
+        # Rows in the order of an earlier figure, so that companions match
+        order = orders.get(spec.get("order_like"))
+        if "order_like" in spec and order is None:
+            raise ValueError(f"order_like of {name} names no earlier figure.")
+        fig = plot_sensitivity(df, references, spec, display, order)
+        orders[name] = order or row_order(
+            df,
+            list(spec["sections"]),
+            spec.get("metrics", list(METRICS))[0],
+            "relative" if spec.get("relative") else "change",
+        )
         save(fig, out, name, df.round({"change": 3, "relative": 3}))
 
     mix = config["mix_change"]
