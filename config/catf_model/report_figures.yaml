@@ -110,10 +110,15 @@ sensitivity:
     # Same rows in the same order as the cost figure
     order_like: sensitivity_cost_per_energy
     legend: {low: Lower value, high: Higher value}
+    # The baseline as a row above the sections, and the CO2 cap (co2_budget of
+    # config.base.yaml) of each horizon at the zero line
+    baseline_row: Baseline
+    targets:
+      2040: net emissions 10% of 1990
+      2050: net zero
     note: >-
       Advanced technologies are not available in the baseline; each row shows
-      emissions when one is made available at its lower or higher cost. Dashed
-      line: baseline.
+      emissions when one is made available at its lower or higher cost.
     sections: *sections
 
 # Change of the electricity and heat supply from the reference run, one panel

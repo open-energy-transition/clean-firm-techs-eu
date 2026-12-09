@@ -291,7 +291,8 @@ def y_positions(
     y, rows, heads = 0.0, {}, {}
     head_lines = head_lines or {}
     for i, (section, label) in enumerate(order):
-        if headings and (i == 0 or section != order[i - 1][0]):
+        # Rows of no section (section "", e.g. the baseline) have no heading
+        if headings and section and (i == 0 or section != order[i - 1][0]):
             y -= 0.3 if i == 0 else 0.7
             heads[section] = y
             y -= 0.55 * head_lines.get(section, 1) + 0.45
@@ -375,9 +376,12 @@ def plot_sensitivity(
         section: section.count("\n") + 1 + ("cases" in sec)
         for section, sec in spec["sections"].items()
     }
+    # The reference as a row of its own above the sections (levels only)
+    if levels and "baseline_row" in spec:
+        order = [("", spec["baseline_row"]), *order]
     ys, heads = y_positions(order, headings, set(names), head_lines)
     y_min = min(ys.values()) - 0.6
-    y_max = (max(heads.values()) + 0.3) if headings else 0.6
+    y_max = max(max(heads.values(), default=0) + 0.3, max(ys.values()) + 0.6)
     legend = spec.get("legend", {"low": "Low case", "high": "High case"})
 
     height = 0.85 + len(metrics) * (0.24 * (y_max - y_min) + 0.55)
@@ -431,6 +435,20 @@ def plot_sensitivity(
             still = set(tiny.groupby(d.section).all().loc[lambda t: t].index)
             for (section, label), y in ys.items():
                 if section in still:
+                    continue
+                if not section:
+                    value = display.loc[horizon, metric]
+                    ax.scatter(
+                        value,
+                        y,
+                        s=30,
+                        marker="D",
+                        color=TEXT_PRIMARY,
+                        edgecolor=SURFACE,
+                        linewidth=0.8,
+                        zorder=4,
+                    )
+                    annotate_pair(ax, y, {"low": value}, digits, suffix, sign=False)
                     continue
                 r = d[(d.section == section) & (d.sensitivity == label)].set_index(
                     "case"
@@ -503,18 +521,17 @@ def plot_sensitivity(
                     zorder=5,
                 )
 
-            ax.axvline(0, color=ZERO, linewidth=0.8, zorder=1.5)
+            # Zero is the target where levels are distances from one
+            ax.axvline(
+                0,
+                color=TEXT_PRIMARY if levels else ZERO,
+                linewidth=1.2 if levels else 0.8,
+                # Over the grid line at zero
+                zorder=2.5 if levels else 1.5,
+            )
             if levels:
-                top = data.change.max() * 1.15
+                top = max(data.change.max(), display[metric].max()) * 1.15
                 ax.set_xlim(-0.05 * top, top)
-                # The reference, which the rows move from
-                ax.axvline(
-                    display.loc[horizon, metric],
-                    color=ZERO,
-                    linewidth=0.8,
-                    linestyle=(0, (3, 2)),
-                    zorder=1.5,
-                )
             else:
                 ax.set_xlim(-limit, limit)
             ax.set_ylim(y_min, y_max)
@@ -547,7 +564,7 @@ def plot_sensitivity(
                 loc="left" if per_section else "center",
                 fontsize=8,
                 color=TEXT_PRIMARY,
-                pad=4 if per_section else 12,
+                pad=4 if per_section else 15 if levels else 12,
             )
             if per_section:
                 trans = mtransforms.blended_transform_factory(
@@ -571,6 +588,20 @@ def plot_sensitivity(
                         bbox=dict(facecolor=SURFACE, edgecolor="none", pad=1),
                         zorder=5,
                     )
+            elif levels:
+                # Label of the zero line, which starts at it
+                ax.text(
+                    0,
+                    1.01,
+                    f"Target: {spec.get('targets', {}).get(horizon, '0')}",
+                    transform=mtransforms.blended_transform_factory(
+                        ax.transData, ax.transAxes
+                    ),
+                    ha="left",
+                    va="bottom",
+                    fontsize=6.5,
+                    color=TEXT_PRIMARY,
+                )
             else:
                 # Centred, so a header wider than the panel overhangs evenly
                 ax.text(
