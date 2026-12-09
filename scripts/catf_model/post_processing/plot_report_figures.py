@@ -60,6 +60,8 @@ AXIS = "#b3b3b3"
 ZERO = "#4d4d4d"
 
 LOW_COLOR = "#1f6f9f"
+# Text of changes too small to label, which should recede
+SMALL_TEXT = "#8c8c8c"
 HIGH_COLOR = "#c0602b"
 LINE_COLOR = "#9aa3ad"
 
@@ -616,17 +618,22 @@ def plot_sensitivity(
                 # A bar per case from the baseline, the lower value above the
                 # higher one, with the values of the large changes only
                 two = len(values) == 2
+                label_min = block.get("label_min", 0)
                 for case, value in values.items():
                     at = y + (0.2 if case == "low" else -0.2) * two
-                    ax.barh(
-                        at,
-                        value,
-                        height=0.34,
-                        color=LOW_COLOR if case == "low" else HIGH_COLOR,
-                        linewidth=0,
-                        zorder=3,
+                    color = LOW_COLOR if case == "low" else HIGH_COLOR
+                    ax.barh(at, value, height=0.34, color=color, linewidth=0, zorder=3)
+                    # A tick at the end of the bar, so that a case with almost
+                    # no change still shows, at zero
+                    ax.plot(
+                        [value, value],
+                        [at - 0.17, at + 0.17],
+                        color=color,
+                        linewidth=1.4,
+                        solid_capstyle="butt",
+                        zorder=4,
                     )
-                    if abs(value) >= block.get("label_min", 0):
+                    if abs(value) >= label_min:
                         ax.annotate(
                             signed(value, digits) + ("" if compact else suffix),
                             (value, at),
@@ -640,6 +647,22 @@ def plot_sensitivity(
                             bbox=dict(facecolor=SURFACE, edgecolor="none", pad=0.3),
                             zorder=5,
                         ).set_in_layout(False)
+                # Rows whose changes are all below label_min say so
+                if "small_text" in block and all(
+                    abs(v) < label_min for v in values.values()
+                ):
+                    ax.annotate(
+                        block["small_text"],
+                        (max(max(values.values()), 0), y),
+                        textcoords="offset points",
+                        xytext=(5, 0),
+                        ha="left",
+                        va="center",
+                        fontsize=value_size,
+                        color=SMALL_TEXT,
+                        bbox=dict(facecolor=SURFACE, edgecolor="none", pad=0.3),
+                        zorder=5,
+                    ).set_in_layout(False)
                 continue
             if len(values) == 2:
                 ax.plot(
