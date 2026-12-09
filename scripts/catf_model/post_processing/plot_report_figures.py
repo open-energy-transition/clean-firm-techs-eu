@@ -31,6 +31,7 @@ as CSV:
 
 import argparse
 import logging
+import textwrap
 from pathlib import Path
 
 import matplotlib.pyplot as plt
@@ -341,8 +342,14 @@ def plot_sensitivity(
         data = df[df.metric == metric].assign(change=lambda t: t[column])
         limit = max(data.change.abs().max() * 1.45, 1e-9)
         digits = 1 if relative or data.change.abs().max() < 20 else 0
-        if metric in METRIC_NOTES:
-            subfig.supxlabel(METRIC_NOTES[metric], fontsize=6.5, color=TEXT_SECONDARY)
+        # Definition of the metric, then the note of the figure, if any
+        notes = [METRIC_NOTES.get(metric), spec.get("note")]
+        if any(notes):
+            subfig.supxlabel(
+                "\n".join(textwrap.fill(n, 120) for n in notes if n),
+                fontsize=6.5,
+                color=TEXT_SECONDARY,
+            )
         subfig.suptitle(
             f"Change in {name} from the baseline [{'%' if relative else unit}]",
             x=0.0,
@@ -530,7 +537,11 @@ def plot_sensitivity(
                 fontsize=7.5,
                 fontweight="bold",
                 color=TEXT_SECONDARY,
-            )
+                # Over the empty heading row of the panels, not in the layout,
+                # so a long heading does not narrow the first panel
+                bbox=dict(facecolor=SURFACE, edgecolor="none", pad=1),
+                zorder=6,
+            ).set_in_layout(False)
 
     handles = [
         Line2D(

@@ -42,9 +42,13 @@ sensitivity:
     # (#78) and the nuclear split (#73), so their baseline differs from the
     # advanced one; shown is the baseline of the current model version.
     display_reference: advanced:baseline
-    legend: {low: Lower value, high: Higher value}
+    legend: {low: Lower cost or value, high: Higher cost or value}
+    note: >-
+      Advanced technologies are not available in the baseline; each row shows
+      the change when one is made available at its lower or higher cost.
     sections:
-      Established technology costs:
+      # All established technology costs are scaled by 0.75 and 1.33
+      "Established technologies (in the baseline): cost −25% / +33%":
         set: established
         reference: baseline
         rows:
@@ -73,7 +77,7 @@ sensitivity:
         reference: baseline
         rows:
           "CO2 price ceiling 500 instead of 1,000 EUR/t": {low: "lower-co2-price:baseline"}
-      Advanced technologies:
+      Advanced technologies (added to the baseline from 2040):
         set: advanced
         reference: baseline
         unchanged_note: "Not buildable\nbefore 2040"
