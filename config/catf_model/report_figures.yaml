@@ -22,34 +22,57 @@ sets:
 # sections and sorted within a section by the largest cost change of a row.
 # A section can set unchanged_note, shown in a panel where none of its runs
 # changes.
-# A row is [low run, high run] or {low: run, high: run} with either left out. A
+# A row is [low run, high run] or {low: run, high: run} with either left out,
+# or {case name: run, case name: run} for two cases that are not a lower and
+# higher value of one assumption (the names are shown below the row label). A
 # run of another scenario set than the section's is written as set:run.
 # metrics: any of total_costs, cost_per_energy (total system cost per MWh of
 # final energy demand) and co2_emissions (default total_costs and
 # co2_emissions); relative: true plots the change in percent.
+# display_reference (set:run) shows the reference value of that run alone in
+# the panel headers, for sections whose reference runs are expected to be the
+# same once solved with the same model version; the changes stay relative to
+# the reference of each section.
 sensitivity:
   sensitivity_cost_per_energy:
     metrics: [cost_per_energy]
     relative: true
     horizons: [2030, 2040, 2050]
-    legend: {low: Lower cost or price, high: Higher cost or price}
+    # The established and CO2 price sets were solved before the upstream merge
+    # (#78) and the nuclear split (#73), so their baseline differs from the
+    # advanced one; shown is the baseline of the current model version.
+    display_reference: advanced:baseline
+    legend: {low: Lower value, high: Higher value}
     sections:
       Established technology costs:
         set: established
         reference: baseline
         rows:
-          Wind investment: [low-wind, high-wind]
-          Solar investment: [low-solar, high-solar]
-          Battery investment: [low-battery, high-battery]
-          Gas plant investment: [low-gas, high-gas]
-          Biomass plant investment: [low-biomass, high-biomass]
+          Wind investment cost: [low-wind, high-wind]
+          Solar investment cost: [low-solar, high-solar]
+          Battery investment cost: [low-battery, high-battery]
+          Gas plant investment cost: [low-gas, high-gas]
+          Biomass plant investment cost: [low-biomass, high-biomass]
           Gas fuel price: [low-gas-fuel, high-gas-fuel]
+      Demand and transmission:
+        set: established
+        reference: baseline
+        rows:
+          # Electricity demand of households, services and rail
+          "Electricity demand ±10%": [low-demand, high-demand]
+          # More: residential heat DSM; less: EV DSM availability 25%
+          Demand flexibility:
+            More: low-need-dsm
+            Less: high-need-dsm
+          # The baseline keeps today's volume (v1.0)
+          Transmission expansion:
+            +25% volume per horizon: transmission-volume-1.25
+            Cost-optimal: transmission-optimal-expansion
       CO2 price:
         set: established
         reference: baseline
         rows:
-          "Ceiling 500 instead of 1,000 EUR/tCO2": {low: "lower-co2-price:baseline"}
-      # Against the baseline of the advanced set, a newer model version
+          "CO2 price ceiling 500 instead of 1,000 EUR/t": {low: "lower-co2-price:baseline"}
       Advanced technologies:
         set: advanced
         reference: baseline

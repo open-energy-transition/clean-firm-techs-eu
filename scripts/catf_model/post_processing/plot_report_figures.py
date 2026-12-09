@@ -143,15 +143,28 @@ def load_metrics(folder: Path) -> pd.DataFrame:
     )
 
 
+def case_names(row: list | dict) -> list[str] | None:
+    """Returns the case names of a row given as {name: run, name: run}, else None."""
+    if isinstance(row, dict) and not set(row) <= {"low", "high"}:
+        return list(row)
+    return None
+
+
 def parse_row(row: list | dict) -> dict[str, str]:
-    """Returns the {case: run} of a row given as [low, high] or {low: , high: }."""
+    """
+    Returns the {case: run} of a row given as [low, high], {low: , high: } or
+    {name: run, name: run}; named cases are drawn as low (first) and high.
+    """
     if isinstance(row, list):
         if len(row) != 2:
             raise ValueError(f"A row as list must be [low run, high run], got {row}.")
         return dict(zip(["low", "high"], row))
-    unknown = set(row) - {"low", "high"}
-    if unknown or not row:
-        raise ValueError(f"A row as mapping takes the keys low and/or high, got {row}.")
+    if case_names(row):
+        if len(row) != 2:
+            raise ValueError(f"A row with case names takes two cases, got {row}.")
+        return dict(zip(["low", "high"], row.values()))
+    if not row:
+        raise ValueError("A row as mapping takes the keys low and/or high.")
     return dict(row)
 
 
@@ -228,7 +241,7 @@ METRIC_NOTES = {
     "cost_per_energy": (
         "Cost per unit of final energy: total system cost (Capex + Opex + CO2 cap "
         "penalty) divided by final energy demand\n(heat, industry and agriculture, "
-        "power, transport), which is the same in all runs of a scenario set"
+        "power, transport) of the same run"
     ),
 }
 
@@ -249,8 +262,13 @@ METRICS = {
 }
 
 
-def y_positions(order: list[tuple[str, str]], headings: bool) -> tuple[dict, dict]:
-    """Returns the y of each row and of each section heading, top to bottom."""
+def y_positions(
+    order: list[tuple[str, str]], headings: bool, named: set = frozenset()
+) -> tuple[dict, dict]:
+    """
+    Returns the y of each row and of each section heading, top to bottom, with
+    room below the rows in named for their case names.
+    """
     y, rows, heads = 0.0, {}, {}
     for i, (section, label) in enumerate(order):
         if headings and (i == 0 or section != order[i - 1][0]):
@@ -258,7 +276,7 @@ def y_positions(order: list[tuple[str, str]], headings: bool) -> tuple[dict, dic
             heads[section] = y
             y -= 0.75
         rows[(section, label)] = y
-        y -= 1
+        y -= 1.4 if (section, label) in named else 1
     return rows, heads
 
 
@@ -279,7 +297,10 @@ def annotate_pair(
 
 
 def plot_sensitivity(
-    df: pd.DataFrame, references: pd.DataFrame, spec: dict
+    df: pd.DataFrame,
+    references: pd.DataFrame,
+    spec: dict,
+    display: pd.DataFrame | None = None,
 ) -> plt.Figure:
     """
     Draws one panel per metric (rows) and planning horizon (columns) with the
@@ -296,7 +317,13 @@ def plot_sensitivity(
     headings = len(sections) > 1
     # Sections against different reference runs show their baseline each
     references_by = {(s["set"], s["reference"]) for s in spec["sections"].values()}
-    ys, heads = y_positions(order, headings)
+    names = {
+        (section, label): case_names(row)
+        for section, sec in spec["sections"].items()
+        for label, row in sec["rows"].items()
+        if case_names(row)
+    }
+    ys, heads = y_positions(order, headings, set(names))
     y_min = min(ys.values()) - 0.6
     y_max = (max(heads.values()) + 0.6) if headings else 0.6
     legend = spec.get("legend", {"low": "Low case", "high": "High case"})
@@ -425,10 +452,13 @@ def plot_sensitivity(
             ref = ref.set_index("section")[metric]
             # Sections with different baselines (e.g. scenario sets of
             # different model versions) show theirs on their heading row
-            per_section = headings and len(references_by) > 1
+            # One reference for all sections (display_reference) otherwise
+            per_section = headings and len(references_by) > 1 and display is None
+            if display is not None:
+                ref = pd.Series(dict.fromkeys(ref.index, display.loc[horizon, metric]))
             ax.set_title(
                 str(horizon),
-                loc="left",
+                loc="left" if per_section else "center",
                 fontsize=8,
                 color=TEXT_PRIMARY,
                 pad=4 if per_section else 12,
@@ -456,12 +486,13 @@ def plot_sensitivity(
                         zorder=5,
                     )
             else:
+                # Centred, so a header wider than the panel overhangs evenly
                 ax.text(
-                    0,
+                    0.5,
                     1.01,
                     f"Baseline {level(ref.iloc[0], metric)} {unit}",
                     transform=ax.transAxes,
-                    ha="left",
+                    ha="center",
                     va="bottom",
                     fontsize=6.5,
                     color=TEXT_SECONDARY,
@@ -470,6 +501,21 @@ def plot_sensitivity(
         axes[0].set_yticks(
             list(ys.values()), [label for _, label in ys], color=TEXT_PRIMARY
         )
+        # Case names below the label of rows that are not a lower and higher
+        # value, with the markers of their cases
+        for key, (first, second) in names.items():
+            axes[0].annotate(
+                f"\u25cb {first}   \u25a0 {second}",
+                (0, ys[key]),
+                xycoords=("axes fraction", "data"),
+                xytext=(-3, -7),
+                textcoords="offset points",
+                ha="right",
+                va="top",
+                fontsize=6,
+                color=TEXT_SECONDARY,
+                annotation_clip=False,
+            ).set_in_layout(False)
         trans = mtransforms.blended_transform_factory(
             subfig.transSubfigure, axes[0].transData
         )
@@ -762,11 +808,20 @@ def main(argv: list[str] | None = None) -> None:
         for spec in config["sensitivity"].values()
         for s in spec["sections"].values()
     }
+    used |= {
+        resolve(spec["display_reference"], "")[0]
+        for spec in config["sensitivity"].values()
+        if "display_reference" in spec
+    }
     metrics = {name: load_metrics(sets[name]) for name in sorted(used)}
 
     for name, spec in config["sensitivity"].items():
         df, references = sensitivity_changes(spec, metrics)
-        fig = plot_sensitivity(df, references, spec)
+        display = None
+        if "display_reference" in spec:
+            run_set, run = resolve(spec["display_reference"], "")
+            display = metrics[run_set].loc[run]
+        fig = plot_sensitivity(df, references, spec, display)
         save(fig, out, name, df.round({"change": 3, "relative": 3}))
 
     mix = config["mix_change"]
