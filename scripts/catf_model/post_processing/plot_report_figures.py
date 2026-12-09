@@ -333,7 +333,7 @@ def line_label(ax: plt.Axes, x: float, y_top: float, name: str, value: str) -> N
             text,
             (x, y_top),
             textcoords="offset points",
-            xytext=(0.8 * side, -2),
+            xytext=(0.8 * side if side < 0 else 1.8, -2),
             rotation=90,
             ha="left" if side > 0 else "right",
             va="top",
