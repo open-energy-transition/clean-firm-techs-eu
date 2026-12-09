@@ -130,6 +130,10 @@ sensitivity:
     # out; values only for changes of at least label_min
     bars: true
     compact: true
+    # Baseline and target named along their lines, no panel headers; no
+    # legend, as the keys below the headings name the cases
+    line_labels: true
+    legend: false
     metrics:
       - metric: cost_per_energy
         relative: true
@@ -147,12 +151,11 @@ sensitivity:
     targets:
       2040: "{cap} Mt"
       2050: net zero
-    legend: {low: Lower value, high: Higher value}
     note: >-
       Advanced technologies are not available in the baseline; each row shows
       the result when one is made available at its lower or higher cost.
-      Dashed line: target met. Values are shown for changes of at least 1% or
-      10 Mt; rows with smaller changes only are marked <1% or <10 Mt.
+      Values are shown for changes of at least 1% or 10 Mt; rows with smaller
+      changes only are marked <1% or <10 Mt.
     sections: *sections
 
 # Change of the electricity and heat supply from the reference run, one panel

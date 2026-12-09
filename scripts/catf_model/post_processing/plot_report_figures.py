@@ -323,6 +323,23 @@ def case_key(cases: list[str], bars: bool, fontsize: float) -> HPacker:
     return HPacker(children=items, pad=0, sep=0, align="baseline")
 
 
+def line_label(ax: plt.Axes, x: float, y_top: float, text: str) -> None:
+    """Writes text upwards along the vertical line at x, from the top down."""
+    ax.annotate(
+        text,
+        (x, y_top),
+        textcoords="offset points",
+        xytext=(2, -2),
+        rotation=90,
+        ha="left",
+        va="top",
+        fontsize=6,
+        color=TEXT_SECONDARY,
+        linespacing=1.1,
+        zorder=5,
+    ).set_in_layout(False)
+
+
 def place_key(ax: plt.Axes, key: HPacker, xy, xycoords, offset, alignment) -> None:
     """Adds a case key at xy, offset in points, outside of the layout."""
     box = AnnotationBbox(
@@ -469,6 +486,8 @@ def plot_sensitivity(
     ys, heads = y_positions(order, headings, set(names), head_lines)
     y_min = min(ys.values()) - 0.6
     y_max = max(max(heads.values(), default=0) + 0.3, max(ys.values()) + 0.6)
+    # Room above the first rows for the labels along the lines
+    y_max += 1.1 if spec.get("line_labels") else 0
     legend = spec.get("legend", {"low": "Low case", "high": "High case"})
     # Titles of several blocks take two lines above the panels
     several = len(blocks) > 1
@@ -479,7 +498,11 @@ def plot_sensitivity(
     # Bars from the baseline (a tornado chart) instead of markers
     bars = spec.get("bars", False)
     # Two-line headers (baseline and target) take more room below the years
-    two_line = any(b.get("target_line") for b in blocks)
+    # Labels along the baseline and target lines instead of panel headers
+    line_labels = spec.get("line_labels", False)
+    if line_labels and display is None:
+        raise ValueError("line_labels takes display_reference.")
+    two_line = not line_labels and any(b.get("target_line") for b in blocks)
 
     height = 0.85 + 0.24 * (y_max - y_min) + 0.55 + (0.3 if several else 0)
     fig = plt.figure(
@@ -748,19 +771,33 @@ def plot_sensitivity(
             ax.axvline(
                 target, color=ZERO, linewidth=0.8, linestyle=(0, (3, 2)), zorder=1.9
             )
-            ax.annotate(
-                "Target\nmet",
-                (target, y_max),
-                textcoords="offset points",
-                xytext=(3, -2),
-                ha="left",
-                va="top",
-                fontsize=6,
-                color=TEXT_SECONDARY,
-                linespacing=1.1,
-                bbox=dict(facecolor=SURFACE, edgecolor="none", pad=0.3),
-                zorder=5,
-            ).set_in_layout(False)
+            if line_labels:
+                target_name = target_text(spec, display.loc[horizon], horizon)
+                line_label(ax, target, y_max, f"Target met\n({target_name})")
+            else:
+                ax.annotate(
+                    "Target\nmet",
+                    (target, y_max),
+                    textcoords="offset points",
+                    xytext=(3, -2),
+                    ha="left",
+                    va="top",
+                    fontsize=6,
+                    color=TEXT_SECONDARY,
+                    linespacing=1.1,
+                    bbox=dict(facecolor=SURFACE, edgecolor="none", pad=0.3),
+                    zorder=5,
+                ).set_in_layout(False)
+        if line_labels:
+            value = display.loc[horizon, metric]
+            line_label(
+                ax,
+                0,
+                y_max,
+                f"Baseline\n+{level(value, metric)} Mt"
+                if block.get("target_line")
+                else f"Baseline\n{level(value, metric)} {unit}",
+            )
         if compact:
             ax.set_xlim(*block["xlim"])
             ax.xaxis.set_major_locator(MaxNLocator(nbins=3, steps=[1, 2, 2.5, 5, 10]))
@@ -823,7 +860,7 @@ def plot_sensitivity(
                     bbox=dict(facecolor=SURFACE, edgecolor="none", pad=1),
                     zorder=5,
                 )
-        else:
+        elif not line_labels:
             # Centred, so a header wider than the panel overhangs evenly
             ax.text(
                 0.5,
@@ -906,16 +943,18 @@ def plot_sensitivity(
     ]
     if bars:
         handles = [Patch(color=LOW_COLOR), Patch(color=HIGH_COLOR)]
-    fig.legend(
-        handles,
-        [legend["low"], legend["high"]],
-        loc="outside lower center",
-        ncols=2,
-        frameon=False,
-        labelcolor=TEXT_PRIMARY,
-        handletextpad=0.4,
-        columnspacing=1.6,
-    )
+    # No legend (legend: false) where case keys name the cases
+    if legend:
+        fig.legend(
+            handles,
+            [legend["low"], legend["high"]],
+            loc="outside lower center",
+            ncols=2,
+            frameon=False,
+            labelcolor=TEXT_PRIMARY,
+            handletextpad=0.4,
+            columnspacing=1.6,
+        )
     return fig
 
 
