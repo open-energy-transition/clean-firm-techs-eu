@@ -151,11 +151,13 @@ sensitivity:
     targets:
       2040: "{cap} Mt"
       2050: net zero
-    note: >-
-      Advanced technologies are not available in the baseline; each row shows
-      the result when one is made available at its lower or higher cost.
-      Values are shown for changes of at least 1% or 10 Mt; rows with smaller
-      changes only are marked <1% or <10 Mt.
+    # One line each, in place of the definitions of the metrics and the note
+    notes:
+      - "Cost per unit of final energy: total system cost (Capex + Opex + CO2 cap penalty) divided by the final energy demand of the same run."
+      - "Emissions above the CO2 target: net CO2 emissions above the cap (10% of 1990 emissions in 2040, net zero in 2050), emitted at the CO2 price ceiling."
+      - "Advanced technologies are not available in the baseline; each row shows the result when one is made available at its lower or higher cost."
+      - "Values are shown for changes of at least 1% or 10 Mt; rows with smaller changes only are marked <1% or <10 Mt."
+    notes_size: 5.5
     sections: *sections
 
 # Change of the electricity and heat supply from the reference run, one panel

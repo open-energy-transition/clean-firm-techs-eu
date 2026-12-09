@@ -555,9 +555,16 @@ def plot_sensitivity(
             block["xlim"] = (low - pad, high + pad)
         block["digits"] = 1 if block["relative"] or data.change.abs().max() < 20 else 0
 
-    # Definition of each metric, then the note of the figure, if any
+    # Definition of each metric, then the note of the figure, if any; or the
+    # lines of notes, one per line as given
     notes = [METRIC_NOTES.get(b["metric"]) for b in blocks] + [spec.get("note")]
-    if any(notes):
+    if "notes" in spec:
+        subfig.supxlabel(
+            "\n".join(spec["notes"]),
+            fontsize=spec.get("notes_size", 6.5),
+            color=TEXT_SECONDARY,
+        )
+    elif any(notes):
         subfig.supxlabel(
             "\n".join(textwrap.fill(n, 120) for n in dict.fromkeys(notes) if n),
             fontsize=6.5,
