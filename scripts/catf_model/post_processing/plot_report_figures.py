@@ -43,6 +43,7 @@ import numpy as np
 import pandas as pd
 import yaml
 from matplotlib.lines import Line2D
+from matplotlib.offsetbox import AnnotationBbox, HPacker, TextArea
 from matplotlib.patches import Patch
 from matplotlib.ticker import MaxNLocator
 
@@ -255,7 +256,7 @@ METRIC_NOTES = {
     "co2_target_miss": (
         "Emissions above the CO2 target: net CO2 emissions above the cap (10% of "
         "1990 emissions in 2040, net zero in 2050), emitted at the CO2 price "
-        "ceiling; 0 means the target is met"
+        "ceiling"
     ),
 }
 
@@ -301,11 +302,41 @@ def y_positions(
     return rows, heads
 
 
-def case_text(cases: list[str]) -> str:
-    """Returns the values of the low (ring) and, if any, high (square) case."""
-    return "   ".join(
-        f"{marker} {case}" for marker, case in zip(["\u25cb", "\u25a0"], cases)
+def case_key(cases: list[str], bars: bool, fontsize: float) -> HPacker:
+    """
+    Returns the values of the low and, if any, high case, each after its marker
+    (ring and square, or two squares for bars) in the colour of the case.
+    """
+    glyphs = ["\u25a0", "\u25a0"] if bars else ["\u25cb", "\u25a0"]
+    items = []
+    for glyph, color, case in zip(glyphs, [LOW_COLOR, HIGH_COLOR], cases):
+        if items:
+            items.append(TextArea("   ", textprops=dict(fontsize=fontsize)))
+        items += [
+            TextArea(glyph, textprops=dict(fontsize=fontsize, color=color)),
+            TextArea(
+                f" {case}", textprops=dict(fontsize=fontsize, color=TEXT_SECONDARY)
+            ),
+        ]
+    return HPacker(children=items, pad=0, sep=0, align="baseline")
+
+
+def place_key(ax: plt.Axes, key: HPacker, xy, xycoords, offset, alignment) -> None:
+    """Adds a case key at xy, offset in points, outside of the layout."""
+    box = AnnotationBbox(
+        key,
+        xy,
+        xycoords=xycoords,
+        xybox=offset,
+        boxcoords="offset points",
+        box_alignment=alignment,
+        frameon=False,
+        pad=0,
+        annotation_clip=False,
+        zorder=6,
     )
+    box.set_in_layout(False)
+    ax.add_artist(box)
 
 
 def target_text(spec: dict, reference: pd.Series, horizon: int) -> str:
@@ -443,6 +474,10 @@ def plot_sensitivity(
     # the values and their labels
     compact = spec.get("compact", False)
     value_size = 6 if compact else 6.5
+    # Bars from the baseline (a tornado chart) instead of markers
+    bars = spec.get("bars", False)
+    # Two-line headers (baseline and target) take more room below the years
+    two_line = any(b.get("target_line") for b in blocks)
 
     height = 0.85 + 0.24 * (y_max - y_min) + 0.55 + (0.3 if several else 0)
     fig = plt.figure(
@@ -471,18 +506,24 @@ def plot_sensitivity(
             # A level below zero (e.g. a target overachieved) is not possible
             base = data.planning_horizon.map(display[block["metric"]])
             data = data.assign(change=(base + data.change).clip(lower=0))
+        target = -data.planning_horizon.map(display[block["metric"]])
+        if block.get("target_line"):
+            # Emissions cannot fall further than to the target
+            data = data.assign(change=data.change.clip(lower=target))
         block["data"] = data
         block["limit"] = max(data.change.abs().max() * 1.45, 1e-9)
         # Range of the values with room for the labels on either side, which
         # take about a quarter of a narrow panel each
         low = min(data.change.min(), 0)
         high = max(data.change.max(), 0)
+        if block.get("target_line"):
+            low = min(low, target.min())
         if block["levels"]:
             high = max(high, display[block["metric"]].max())
             span = max(high / 0.7, 1e-9)
             block["xlim"] = (-0.05 * span, high + 0.25 * span)
         else:
-            pad = 0.65 * max(high - low, 1e-9)
+            pad = (0.55 if bars else 0.65) * max(high - low, 1e-9)
             block["xlim"] = (low - pad, high + pad)
         block["digits"] = 1 if block["relative"] or data.change.abs().max() < 20 else 0
 
@@ -520,7 +561,7 @@ def plot_sensitivity(
                 block_title(block),
                 (0, 1),
                 xycoords="axes fraction",
-                xytext=(0, 30),
+                xytext=(0, 40 if two_line else 30),
                 textcoords="offset points",
                 ha="left",
                 va="bottom",
@@ -571,6 +612,35 @@ def plot_sensitivity(
                 continue
             r = d[(d.section == section) & (d.sensitivity == label)].set_index("case")
             values = r.change.to_dict()
+            if bars:
+                # A bar per case from the baseline, the lower value above the
+                # higher one, with the values of the large changes only
+                two = len(values) == 2
+                for case, value in values.items():
+                    at = y + (0.2 if case == "low" else -0.2) * two
+                    ax.barh(
+                        at,
+                        value,
+                        height=0.34,
+                        color=LOW_COLOR if case == "low" else HIGH_COLOR,
+                        linewidth=0,
+                        zorder=3,
+                    )
+                    if abs(value) >= block.get("label_min", 0):
+                        ax.annotate(
+                            signed(value, digits) + ("" if compact else suffix),
+                            (value, at),
+                            textcoords="offset points",
+                            xytext=(3 if value >= 0 else -3, 0),
+                            ha="left" if value >= 0 else "right",
+                            va="center",
+                            fontsize=value_size,
+                            color=TEXT_SECONDARY,
+                            # Lines of the panel pass behind the value
+                            bbox=dict(facecolor=SURFACE, edgecolor="none", pad=0.3),
+                            zorder=5,
+                        ).set_in_layout(False)
+                continue
             if len(values) == 2:
                 ax.plot(
                     [values["low"], values["high"]],
@@ -649,6 +719,25 @@ def plot_sensitivity(
         # Zero: the reference, or the target where levels are distances from
         # one; over the grid line at zero, below the range lines and markers
         ax.axvline(0, color=ZERO, linewidth=0.8, zorder=1.9)
+        if block.get("target_line"):
+            # Where emissions above the target are gone
+            target = -display.loc[horizon, metric]
+            ax.axvline(
+                target, color=ZERO, linewidth=0.8, linestyle=(0, (3, 2)), zorder=1.9
+            )
+            ax.annotate(
+                "Target\nmet",
+                (target, y_max),
+                textcoords="offset points",
+                xytext=(3, -2),
+                ha="left",
+                va="top",
+                fontsize=6,
+                color=TEXT_SECONDARY,
+                linespacing=1.1,
+                bbox=dict(facecolor=SURFACE, edgecolor="none", pad=0.3),
+                zorder=5,
+            ).set_in_layout(False)
         if compact:
             ax.set_xlim(*block["xlim"])
             ax.xaxis.set_major_locator(MaxNLocator(nbins=3, steps=[1, 2, 2.5, 5, 10]))
@@ -689,7 +778,7 @@ def plot_sensitivity(
             loc="left" if per_section else "center",
             fontsize=8,
             color=TEXT_PRIMARY,
-            pad=4 if per_section else 14,
+            pad=4 if per_section else 22 if two_line else 14,
         )
         if per_section:
             trans = mtransforms.blended_transform_factory(ax.transAxes, ax.transData)
@@ -718,6 +807,13 @@ def plot_sensitivity(
                 1.01,
                 f"Target: {target_text(spec, display.loc[horizon], horizon)}"
                 if levels
+                else (
+                    f"Target: {target_text(spec, display.loc[horizon], horizon)}\n"
+                    f"Baseline: +{level(ref.iloc[0], metric)} Mt"
+                )
+                if block.get("target_line")
+                else f"Baseline\n{level(ref.iloc[0], metric)} {unit}"
+                if two_line
                 else f"Baseline {level(ref.iloc[0], metric)} {unit}",
                 transform=ax.transAxes,
                 ha="center",
@@ -735,18 +831,14 @@ def plot_sensitivity(
     # Case names below the label of rows that are not a lower and higher value,
     # with the markers of their cases
     for key, cases in names.items():
-        axes[0].annotate(
-            case_text(cases),
+        place_key(
+            axes[0],
+            case_key(cases, bars, 6),
             (0, ys[key]),
-            xycoords=("axes fraction", "data"),
-            xytext=(-3, -7),
-            textcoords="offset points",
-            ha="right",
-            va="top",
-            fontsize=6,
-            color=TEXT_SECONDARY,
-            annotation_clip=False,
-        ).set_in_layout(False)
+            ("axes fraction", "data"),
+            (-3, -7),
+            (1, 1),
+        )
     trans = mtransforms.blended_transform_factory(
         subfig.transSubfigure, axes[0].transData
     )
@@ -767,18 +859,14 @@ def plot_sensitivity(
             zorder=6,
         ).set_in_layout(False)
         if "cases" in spec["sections"][section]:
-            axes[0].annotate(
-                case_text(spec["sections"][section]["cases"]),
+            place_key(
+                axes[0],
+                case_key(spec["sections"][section]["cases"], bars, 6.5),
                 (0.0, y),
-                xycoords=trans,
-                xytext=(0, -9.5 * (section.count("\n") + 1) - 1),
-                textcoords="offset points",
-                ha="left",
-                va="top",
-                fontsize=6.5,
-                color=TEXT_SECONDARY,
-                zorder=6,
-            ).set_in_layout(False)
+                trans,
+                (0, -9.5 * (section.count("\n") + 1) - 1),
+                (0, 1),
+            )
 
     handles = [
         Line2D(
@@ -793,6 +881,8 @@ def plot_sensitivity(
         ),
         Line2D([], [], marker="s", linestyle="", color=HIGH_COLOR, markersize=4.5),
     ]
+    if bars:
+        handles = [Patch(color=LOW_COLOR), Patch(color=HIGH_COLOR)]
     fig.legend(
         handles,
         [legend["low"], legend["high"]],

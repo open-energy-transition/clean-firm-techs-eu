@@ -118,24 +118,30 @@ sensitivity:
       2040: "{cap} Mt (10% of 1990)"
       2050: net zero
     note: >-
-      Advanced technologies are not available in the baseline; each row shows
-      emissions when one is made available at its lower or higher cost.
+      0 means the target is met. Advanced technologies are not available in the
+      baseline; each row shows emissions when one is made available at its
+      lower or higher cost.
     sections: *sections
 
   # Both figures above in one, sharing the row labels: cost per unit of final
   # energy (left) and emissions above the CO2 target (right), 2040 and 2050
   sensitivity_cost_and_emissions:
+    # Bars from the baseline (tornado chart), so that the large effects stand
+    # out; values only for changes of at least label_min
+    bars: true
+    compact: true
     metrics:
       - metric: cost_per_energy
         relative: true
-        title: "Cost per unit of final energy,\nchange from the baseline [%]"
+        label_min: 1
+        title: "Cost per unit of final energy,\nchange from baseline [%]"
       - metric: co2_target_miss
-        levels: true
-        title: "Emissions above the\nCO2 target [MtCO2/a]"
+        # Dashed line where the emissions above the target are gone
+        target_line: true
+        label_min: 10
+        title: "Emissions above CO2 target,\nchange from baseline [Mt/a]"
     horizons: [2040, 2050]
-    compact: true
     display_reference: advanced:baseline
-    baseline_row: Baseline
     targets:
       2040: "{cap} Mt"
       2050: net zero
@@ -143,7 +149,10 @@ sensitivity:
     note: >-
       Advanced technologies are not available in the baseline; each row shows
       the result when one is made available at its lower or higher cost.
+      Dashed line: target met. Values are shown for changes of at least 1% or
+      10 Mt.
     sections: *sections
+
 # Change of the electricity and heat supply from the reference run, one panel
 # per advanced technology, with the lower-cost runs in the top row and the
 # higher-cost runs in the bottom row. Groups of
