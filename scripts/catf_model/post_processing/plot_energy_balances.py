@@ -124,16 +124,31 @@ def plot_carrier(
     colors: dict[str, str],
     title: str,
     net_marker: bool = False,
+    label_at_net: bool = False,
+    ax: plt.Axes | None = None,
+    legend: bool = True,
 ) -> plt.Figure:
-    """Plots stacked group values with scenarios and planning horizons on the x-axis."""
+    """
+    Plots stacked group values with scenarios and planning horizons on the x-axis.
+
+    With ``label_at_net``, the net value is written next to the net marker
+    instead of on top of the bar. With ``ax``, the bars are drawn into that
+    axis (e.g. a panel of a larger figure) instead of a new figure; with
+    ``legend=False``, the caller adds the legend.
+    """
     unit = table.unit.iloc[0]
     values = table.drop(columns="unit")
     values = values[[g for g in order if g in values]]
 
     x = x_positions(values.index)
-    fig, ax = plt.subplots(
-        figsize=(2.5 + 0.55 * len(values), 4.5), facecolor=SURFACE, layout="constrained"
-    )
+    if ax is None:
+        fig, ax = plt.subplots(
+            figsize=(2.5 + 0.55 * len(values), 4.5),
+            facecolor=SURFACE,
+            layout="constrained",
+        )
+    else:
+        fig = ax.figure
 
     pos_bottom = np.zeros(len(values))
     neg_bottom = np.zeros(len(values))
@@ -158,17 +173,31 @@ def plot_carrier(
     if net_marker:
         ax.scatter(x, net, marker="D", s=22, color=TEXT_PRIMARY, zorder=4, label="Net")
     labels = net if net_marker else pos_bottom
-    for xi, top, label in zip(x, pos_bottom, labels):
-        ax.annotate(
-            f"{label:,.0f}",
-            (xi, top),
-            xytext=(0, 3),
-            textcoords="offset points",
-            ha="center",
-            va="bottom",
-            fontsize=7,
-            color=TEXT_SECONDARY,
-        )
+    if net_marker and label_at_net:
+        for xi, label in zip(x, net):
+            ax.annotate(
+                f"{label:+,.0f}",
+                (xi, label),
+                xytext=(6, 0),
+                textcoords="offset points",
+                ha="left",
+                va="center",
+                fontsize=7,
+                color=TEXT_PRIMARY,
+                zorder=5,
+            )
+    else:
+        for xi, top, label in zip(x, pos_bottom, labels):
+            ax.annotate(
+                f"{label:,.0f}",
+                (xi, top),
+                xytext=(0, 3),
+                textcoords="offset points",
+                ha="center",
+                va="bottom",
+                fontsize=7,
+                color=TEXT_SECONDARY,
+            )
 
     # Planning horizons as tick labels, scenario names centred below each group
     runs = values.index.get_level_values("scenario")
@@ -204,6 +233,9 @@ def plot_carrier(
     for side in ["top", "right", "left"]:
         ax.spines[side].set_visible(False)
     ax.spines["bottom"].set_color(BASELINE)
+
+    if not legend:
+        return fig
 
     # Legend in the order of the bars from top to bottom: supply groups from the
     # top of the stack down to zero, then consumption groups from zero downwards
