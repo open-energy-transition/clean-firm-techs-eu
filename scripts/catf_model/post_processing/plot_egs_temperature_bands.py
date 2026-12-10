@@ -54,7 +54,8 @@ PANELS = {
 def read_bands(path: str) -> pd.DataFrame:
     """Returns the EGS well capacity (GW_th) and supply (TWh) per temperature band of a run and horizon."""
     df = pd.read_csv(path)
-    by_band = df.groupby("band")[["wells", "heat", *PANELS]].sum()
+    # float, also for a horizon without EGS (empty CSV)
+    by_band = df.groupby("band")[["wells", "heat", *PANELS]].sum().astype(float)
     by_band["wells"] /= 1e3
     by_band[["heat", *PANELS]] /= 1e6
     return by_band

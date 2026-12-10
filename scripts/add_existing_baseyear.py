@@ -48,7 +48,7 @@ def add_build_year_to_new_assets(n: pypsa.Network, baseyear: int) -> None:
         Year in which optimized assets are built
     """
     # Give assets with lifetimes and no build year the build year baseyear
-    for c in n.components[["Link", "Generator", "Store"]]:
+    for c in n.components[["Link", "Generator", "Store", "StorageUnit"]]:
         if c.static.empty:
             continue
         assets = c.static.index[

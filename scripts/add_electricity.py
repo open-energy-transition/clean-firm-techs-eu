@@ -1064,7 +1064,7 @@ def attach_storageunits(
             efficiency_dispatch=efficiency_dispatch,
             max_hours=max_hour,
             cyclic_state_of_charge=True,
-            lifetime=costs.at[carrier, "lifetime"],
+            lifetime=costs.at[lookup["store"], "lifetime"],
         )
 
     logger.info(

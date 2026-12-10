@@ -7,6 +7,8 @@
 <!-- Upcoming Release -->
 <!-- ================= -->
 
+* Carry storage units built in a planning horizon (e.g. iron-air) over to the later horizons in myopic runs (`add_brownfield`), instead of building them again from zero; extendable storage units get the lifetime of their store from the cost data instead of an infinite lifetime ([#88](https://github.com/open-energy-transition/clean-firm-techs-eu/pull/88)).
+
 * Add plots of the electricity and heat supply mix of the baseline and its change in the advanced-technology runs per planning horizon (`catf_model: post_processing: mix_change`) ([#85](https://github.com/open-energy-transition/clean-firm-techs-eu/pull/85)).
 
 * Add the individual sensitivities `co2-sink-500` and `co2-sink-100`, which lower the price of the CO2 load sink, i.e. the ceiling of the CO2 price, from 1000 to 500 and 100 EUR/tCO2, and their row in the sensitivity plot ([#87](https://github.com/open-energy-transition/clean-firm-techs-eu/pull/87)).
