@@ -7,7 +7,7 @@
 <!-- Upcoming Release -->
 <!-- ================= -->
 
-* Add the figures of the final report (`scripts/catf_model/post_processing/plot_report_figures.py`, set in `config/catf_model/report_figures.yaml`), which compare runs of several scenario sets outside of Snakemake: the change in percent of the cost per unit of final energy and the emissions above the CO2 target, each for the established-technology costs, demand, demand flexibility, transmission expansion, the CO2 price ceiling and the advanced technologies, and the change of the electricity and heat supply in the advanced-technology runs, with the technology groups merged into a few colour-blind-safe classes.
+* Add the figures of the final report (`scripts/catf_model/post_processing/plot_report_figures.py`, set in `config/catf_model/report_figures.yaml`), which compare runs of several scenario sets outside of Snakemake: the change in percent of the cost per unit of final energy and the emissions above the CO2 target, each for the established-technology costs, demand, demand flexibility, transmission expansion, the CO2 price ceiling and the advanced technologies, and the change of the electricity and heat supply in the advanced-technology runs, with the technology groups merged into a few colour-blind-safe classes ([#89](https://github.com/open-energy-transition/clean-firm-techs-eu/pull/89)).
 
 * Add plots of the electricity and heat supply mix of the baseline and its change in the advanced-technology runs per planning horizon (`catf_model: post_processing: mix_change`) ([#85](https://github.com/open-energy-transition/clean-firm-techs-eu/pull/85)).
 
