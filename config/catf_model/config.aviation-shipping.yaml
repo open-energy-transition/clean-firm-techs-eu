@@ -1,0 +1,15 @@
+# Overlay on config.base.yaml for the baseline and high-nuclear scenarios with
+# aviation and shipping enabled (scenarios.yaml). The baseline and high-nuclear
+# are shared with the other scenario sets and solved only once.
+
+run:
+  name:
+  - baseline
+  - baseline-aviation-shipping
+  - high-nuclear
+  - high-nuclear-aviation-shipping
+
+catf_model:
+  post_processing:
+    # Comparison plots in results/catf/comparison_plots/aviation-shipping/
+    comparison: aviation-shipping

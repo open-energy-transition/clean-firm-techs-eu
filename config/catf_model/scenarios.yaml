@@ -547,3 +547,26 @@ low-advanced-all:
       <<: [*low_nuclear_costs, *egs_cost_overwrites, *low_hydrogen_costs, *low_ccs_costs, *low_iron_air_costs]
     nuclear_chp:
       enabled: true
+
+# --- Aviation and shipping ---
+
+baseline-aviation-shipping:
+  sector: &aviation_shipping
+    aviation: true
+    shipping: true
+    # Shipping fuels compete instead of fixed shares (default: 100% methanol
+    # by 2050, which only biomass-to-methanol can supply in these runs)
+    shipping_endogenous: [methanol, oil]
+high-nuclear-aviation-shipping:
+  sector:
+    <<: [*nuclear_sector, *aviation_shipping]
+  adjustments:
+    sector:
+      absolute:
+        Link: *nuclear_links
+  catf_model:
+    # 2030 differs from the baseline's with aviation and shipping
+    reuse_solved: {run: baseline-aviation-shipping, horizons: [2030]}
+    cost_overwrites: *high_nuclear_costs
+    nuclear_chp:
+      enabled: true
