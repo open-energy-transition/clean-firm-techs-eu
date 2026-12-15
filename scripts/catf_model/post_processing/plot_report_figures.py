@@ -568,8 +568,12 @@ def plot_sensitivity(df: pd.DataFrame, spec: dict, display: pd.DataFrame) -> plt
             (-3, -7),
             (1, 1),
         )
-    trans = mtransforms.blended_transform_factory(
-        subfig.transSubfigure, axes[0].transData
+    # At the left of the figure, as far in as the layout keeps its contents
+    trans = mtransforms.offset_copy(
+        mtransforms.blended_transform_factory(subfig.transSubfigure, axes[0].transData),
+        fig=fig,
+        x=fig.get_layout_engine().get()["w_pad"],
+        units="inches",
     )
     for section, y in heads.items():
         # Over the empty heading rows of the panels, not in the layout, so a
