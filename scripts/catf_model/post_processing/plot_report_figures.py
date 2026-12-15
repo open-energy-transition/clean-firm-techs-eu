@@ -712,9 +712,9 @@ def plot_supply_mix(df: pd.DataFrame, spec: dict) -> plt.Figure:
     # x of the bars of each horizon: the baseline bars apart for their totals,
     # the lower- and higher-cost runs of a horizon side by side
     xs = {
-        "reference": np.arange(n) * 1.6,
+        "reference": np.arange(n) * 1.9,
         "low": np.arange(n) * 3.0,
-        "high": np.arange(n) * 3.0 + 1,
+        "high": np.arange(n) * 3.0 + 1.2,
     }
     bars = {
         key: bar_parts(d, order)
@@ -746,6 +746,8 @@ def plot_supply_mix(df: pd.DataFrame, spec: dict) -> plt.Figure:
     fig = plt.figure(
         figsize=(PAGE_WIDTH, 3.9 + 2.0), facecolor=SURFACE, layout="constrained"
     )
+    # Gaps between the panels of the technologies and between the carriers
+    fig.get_layout_engine().set(wspace=0.15, hspace=0.08)
     # Widths in proportion to the x range of a panel, so the bars are as wide
     # in all panels; an empty column between baseline and changes, which have
     # an axis each
@@ -754,7 +756,7 @@ def plot_supply_mix(df: pd.DataFrame, spec: dict) -> plt.Figure:
         2 + len(techs),
         squeeze=False,
         gridspec_kw={
-            "width_ratios": [1.6 * n, 1.0] + [3.0 * n - 0.8] * len(techs),
+            "width_ratios": [1.9 * n, 0.4] + [3.0 * n - 0.6] * len(techs),
             "height_ratios": spans,
         },
     )
@@ -810,7 +812,7 @@ def plot_supply_mix(df: pd.DataFrame, spec: dict) -> plt.Figure:
             ax.axhline(0, color=ZERO, linewidth=0.8, zorder=3)
             style_axis(ax, "y")
             reference = cases == ["reference"]
-            ax.set_xlim((-0.8, 1.6 * n - 0.8) if reference else (-0.6, 3.0 * n - 1.4))
+            ax.set_xlim((-0.95, 1.9 * n - 0.95) if reference else (-0.6, 3.0 * n - 1.2))
             # The case of each bar, then the year below each pair (or bar)
             ticks = np.concatenate([xs[c] for c in cases])
             ax.set_xticks(
