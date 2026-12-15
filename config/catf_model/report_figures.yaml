@@ -125,10 +125,10 @@ sensitivity:
         rows:
           All five together: [low-advanced-all, high-advanced-all]
 
-# Supply of each carrier (one row each) per class: the reference run on the
-# left and its change in the lower- and higher-cost run of each advanced
-# technology on the right, each on its own axis, the changes of all carriers
-# on one scale (tick_step in TWh/a). Groups of
+# Supply of each carrier (one column each) per class as horizontal bars: the
+# reference run on top and below its change in the lower- and higher-cost run
+# of each advanced technology and, apart, of the combined ones, each on its
+# own axis, the changes of all carriers on one scale (tick_step in TWh/a). Groups of
 # catf_model.post_processing.energy_balances.report.groups are merged into
 # classes, stacked from zero in this order; groups in no class are Other.
 supply_mix:
@@ -149,11 +149,15 @@ supply_mix:
     Hydrogen: [low-hydrogen, high-hydrogen]
     "Carbon\ncapture": [low-ccs, high-ccs]
     "Iron-air\nstorage": [low-iron-air, high-iron-air]
-  # Below the bars of the lower- and higher-cost runs
+  # Apart from the single technologies, under the third title
+  combined:
+    "All five\ntogether": [low-advanced-all, high-advanced-all]
+  # Beside the bars of the lower- and higher-cost runs
   case_labels: {low: low, high: high}
   titles:
-    - "Baseline\nmix"
-    - "Change from the baseline when each advanced technology\nis added to it at its low or high cost"
+    - Baseline mix
+    - Change from the baseline when each advanced technology is added at its low or high cost
+    - Change from the baseline when all five are added together at their low or high cost
   tick_step: 1000
   other_color: "#c9c9c9"
   # Other is in the legend if it reaches other_min (TWh/a) in a bar; else a

@@ -626,15 +626,17 @@ def supply_mix(balances: pd.DataFrame, spec: dict) -> pd.DataFrame:
     """
     Returns the supply of each carrier per group and class (long format) in the
     reference run (case reference) and its change from there in the runs of
-    each technology (case low or high), with groups in no class as Other.
+    each technology and of the combined technologies (case low or high), with
+    groups in no class as Other.
     """
     group_class = {g: c for c, v in spec["classes"].items() for g in v["groups"]}
     horizons = [int(h) for h in spec["horizons"]]
     base_horizons = [int(h) for h in spec.get("baseline_horizons", horizons)]
     reference = spec["reference"]
+    techs = spec["technologies"] | spec.get("combined", {})
     bars = [("Baseline", "reference", reference)] + [
         (tech, case, run)
-        for tech, runs in spec["technologies"].items()
+        for tech, runs in techs.items()
         for case, run in parse_row(runs).items()
     ]
     rows = []
@@ -698,13 +700,14 @@ def stack_extent(parts: list[tuple[str, float]]) -> tuple[float, float]:
 
 def plot_supply_mix(df: pd.DataFrame, spec: dict) -> plt.Figure:
     """
-    Draws the supply of each carrier per class as stacked bars, one row per
-    carrier: the reference run per horizon on the left and its change in the
-    lower- and higher-cost run of each technology on the right, each on its
-    own axis (the changes of all carriers on one scale), with the net change
-    of total supply as diamond.
+    Draws the supply of each carrier per class as horizontal stacked bars, one
+    column per carrier: the reference run per horizon on top, below its change
+    in the lower- and higher-cost run of each technology and, apart, of the
+    combined technologies; the baseline and the changes on an axis each (the
+    changes of a carrier on one scale), with the net change of total supply as
+    diamond.
     """
-    carriers, techs = spec["carriers"], list(spec["technologies"])
+    carriers = spec["carriers"]
     horizons = [int(h) for h in spec["horizons"]]
     order = list(spec["classes"]) + [OTHER]
     colors = {c: v["color"] for c, v in spec["classes"].items()}
@@ -714,9 +717,9 @@ def plot_supply_mix(df: pd.DataFrame, spec: dict) -> plt.Figure:
     # The baseline can show more horizons than the changes
     base_horizons = [int(h) for h in spec.get("baseline_horizons", horizons)]
     nb = len(base_horizons)
-    # x of the bars of each horizon: the baseline bars apart for their totals,
-    # the lower- and higher-cost runs of a horizon side by side
-    xs = {
+    # y of the bars of each horizon, from the top: the baseline bars apart,
+    # the lower- and higher-cost runs of a horizon next to each other
+    ys = {
         "reference": np.arange(nb) * 1.9,
         "low": np.arange(n) * 3.0,
         "high": np.arange(n) * 3.0 + 1.2,
@@ -725,10 +728,16 @@ def plot_supply_mix(df: pd.DataFrame, spec: dict) -> plt.Figure:
         key: bar_parts(d, order)
         for key, d in df.groupby(["carrier", "technology", "case", "planning_horizon"])
     }
+    # Blocks of panel rows under a heading each: the baseline, the single
+    # technologies and the combined ones
+    changes = ["low", "high"]
+    blocks = [
+        (spec["titles"][0], [("Baseline", ["reference"])]),
+        (spec["titles"][1], [(t, changes) for t in spec["technologies"]]),
+    ]
+    if spec.get("combined"):
+        blocks.append((spec["titles"][2], [(t, changes) for t in spec["combined"]]))
 
-    # Range of the baseline (with room for the totals above the bars) and of
-    # the changes of each carrier; the changes of all carriers on one scale,
-    # the height of each row in proportion to the range of its changes
     # Net change of total supply of each run; where it stays below
     # net_min_share of the baseline supply in all runs of a carrier, a note
     # says so
@@ -743,14 +752,13 @@ def plot_supply_mix(df: pd.DataFrame, spec: dict) -> plt.Figure:
         for carrier in carriers
     }
     show_net = {c: net_share[c] >= spec["net_min_share"] for c in carriers}
+    # Range of the baseline (with room for the totals beside the bars) and of
+    # the changes of each carrier, the width of each column in proportion to
+    # the range of its changes, so all changes are on one scale
     baseline_ranges, ranges = {}, {}
     for carrier in carriers:
-        totals = [
-            stack_extent(p)[1]
-            for k, p in bars.items()
-            if k[0] == carrier and k[2] == "reference"
-        ]
-        baseline_ranges[carrier] = (0, max(totals) * 1.12)
+        top = max(v for k, v in totals.items() if k[0] == carrier)
+        baseline_ranges[carrier] = (0, top * 1.15)
         extents = [
             stack_extent(p)
             for k, p in bars.items()
@@ -762,46 +770,51 @@ def plot_supply_mix(df: pd.DataFrame, spec: dict) -> plt.Figure:
         ranges[carrier] = (low - 0.05 * span, high + 0.05 * span)
     spans = [ranges[c][1] - ranges[c][0] for c in carriers]
 
-    fig = plt.figure(
-        figsize=(PAGE_WIDTH, 3.9 + 2.0), facecolor=SURFACE, layout="constrained"
-    )
-    # Gaps between the panels of the technologies and between the carriers
-    fig.get_layout_engine().set(wspace=0.15, hspace=0.08)
+    fig = plt.figure(figsize=(PAGE_WIDTH, 8.4), facecolor=SURFACE, layout="constrained")
+    # Gaps between the carriers and between the panel rows
+    fig.get_layout_engine().set(wspace=0.06, hspace=0.012)
     # Panels and legend in a subfigure, so a note can go below the legend
     plots = fig.subfigures(1, 1)
     plots.set_facecolor(SURFACE)
-    # Widths in proportion to the x range of a panel, so the bars are as wide
-    # in all panels; an empty column between baseline and changes, which have
-    # an axis each
-    axes = plots.subplots(
+    # A heading row of no height over each block; panel heights in proportion
+    # to the y range of a panel, so the bars are as thick in all panels
+    rows = []
+    for title, panels in blocks:
+        rows.append(("heading", title, None))
+        rows += [("panel", tech, cases) for tech, cases in panels]
+    grid = plots.add_gridspec(
+        len(rows),
         len(carriers),
-        2 + len(techs),
-        squeeze=False,
-        gridspec_kw={
-            "width_ratios": [1.9 * nb, 0.4] + [3.0 * n - 0.6] * len(techs),
-            "height_ratios": spans,
-        },
+        height_ratios=[
+            1e-3
+            if kind == "heading"
+            else (1.9 * nb if cases == ["reference"] else 3.0 * n - 0.6)
+            for kind, _, cases in rows
+        ],
+        width_ratios=spans,
     )
-    for i, carrier in enumerate(carriers):
-        unit = display_unit(df[df.carrier == carrier].unit.iloc[0])
-        axes[i, 1].axis("off")
-        panels = [(axes[i, 0], "Baseline", ["reference"])] + [
-            (axes[i, 2 + j], tech, ["low", "high"]) for j, tech in enumerate(techs)
-        ]
-        for ax, tech, cases in panels:
+    firsts = {}
+    last = max(r for r, row in enumerate(rows) if row[0] == "panel")
+    for r, (kind, name, cases) in enumerate(rows):
+        if kind == "heading":
+            block_heading(plots, plots.add_subplot(grid[r, :]), name)
+            continue
+        reference = cases == ["reference"]
+        for c, carrier in enumerate(carriers):
+            ax = plots.add_subplot(grid[r, c])
+            unit = display_unit(df[df.carrier == carrier].unit.iloc[0])
             for case in cases:
-                bar_horizons = base_horizons if case == "reference" else horizons
-                for x, h in zip(xs[case], bar_horizons):
-                    parts = bars.get((carrier, tech, case, h), [])
+                bar_horizons = base_horizons if reference else horizons
+                for y, h in zip(ys[case], bar_horizons):
                     pos = neg = 0.0
-                    for cls, v in parts:
+                    for cls, v in bars.get((carrier, name, case, h), []):
                         if abs(v) < 1e-9:
                             continue
-                        ax.bar(
-                            x,
+                        ax.barh(
+                            y,
                             v,
-                            bottom=pos if v > 0 else neg,
-                            width=0.72,
+                            left=pos if v > 0 else neg,
+                            height=0.72,
                             color=colors[cls],
                             edgecolor=SURFACE,
                             linewidth=0.5,
@@ -809,22 +822,22 @@ def plot_supply_mix(df: pd.DataFrame, spec: dict) -> plt.Figure:
                         )
                         pos += max(v, 0)
                         neg += min(v, 0)
-                    if case == "reference":
-                        # The total supply above the bar
+                    if reference:
+                        # The total supply beside the bar
                         ax.annotate(
                             f"{pos:,.0f}",
-                            (x, pos),
+                            (pos, y),
                             textcoords="offset points",
-                            xytext=(0, 2),
-                            ha="center",
-                            va="bottom",
+                            xytext=(2, 0),
+                            ha="left",
+                            va="center",
                             fontsize=5.5,
                             color=TEXT_SECONDARY,
                         )
                     else:
                         ax.scatter(
-                            x,
                             pos + neg,
+                            y,
                             marker="D",
                             s=14,
                             color=TEXT_PRIMARY,
@@ -832,76 +845,75 @@ def plot_supply_mix(df: pd.DataFrame, spec: dict) -> plt.Figure:
                             linewidth=0.7,
                             zorder=4,
                         )
-            ax.axhline(0, color=ZERO, linewidth=0.8, zorder=3)
-            style_axis(ax, "y")
-            reference = cases == ["reference"]
-            ax.set_xlim(
-                (-0.95, 1.9 * nb - 0.95) if reference else (-0.6, 3.0 * n - 1.2)
+            ax.axvline(0, color=ZERO, linewidth=0.8, zorder=3)
+            style_axis(ax, "x")
+            # From the top down
+            ax.set_ylim(
+                (1.9 * nb - 0.95, -0.95) if reference else (3.0 * n - 1.2, -0.6)
             )
-            # The case of each bar, then the year below each pair (or bar)
-            ticks = np.concatenate([xs[c] for c in cases])
-            ax.set_xticks(
-                ticks, [] if reference else [labels[c] for c in cases for _ in xs[c]]
-            )
-            ax.tick_params(axis="x", labelsize=5, pad=2)
-            if i < len(carriers) - 1:
-                ax.tick_params(axis="x", labelbottom=False)
+            ticks = np.concatenate([ys[case] for case in cases])
+            if c > 0:
+                ax.set_yticks(ticks, [])
+            elif reference:
+                ax.set_yticks(ticks, [str(h) for h in base_horizons])
+                ax.tick_params(axis="y", labelsize=6.5, labelcolor=TEXT_PRIMARY)
             else:
-                # A blank label below the years, which keeps a gap to the legend
-                ax.set_xlabel(" ", fontsize=6.5, labelpad=14)
-                centers = np.mean([xs[c] for c in cases], axis=0)
-                for x, h in zip(centers, base_horizons if reference else horizons):
+                # The case of each bar, the year left of each pair, the name of
+                # the technology left of the years
+                ax.set_yticks(ticks, [labels[case] for case in cases for _ in ys[case]])
+                ax.tick_params(axis="y", labelsize=5, pad=2)
+                centers = np.mean([ys[case] for case in cases], axis=0)
+                for y, h in zip(centers, horizons):
                     ax.annotate(
                         str(h),
-                        (x, 0),
-                        xycoords=("data", "axes fraction"),
+                        (0, y),
+                        xycoords=("axes fraction", "data"),
                         textcoords="offset points",
-                        xytext=(0, -10),
-                        ha="center",
-                        va="top",
+                        xytext=(-17, 0),
+                        ha="right",
+                        va="center",
                         fontsize=6.5,
                         color=TEXT_PRIMARY,
                     )
-            if i == 0:
+                ax.set_ylabel(
+                    name,
+                    rotation=0,
+                    ha="right",
+                    va="center",
+                    fontsize=7,
+                    color=TEXT_PRIMARY,
+                    linespacing=1.1,
+                    labelpad=24,
+                )
+            if reference:
+                ax.set_xlim(*baseline_ranges[carrier])
+                ax.xaxis.set_major_locator(MultipleLocator(spec["tick_step"]))
+                ax.xaxis.set_major_formatter(lambda v, _: f"{v:,.0f}")
                 ax.set_title(
-                    "" if cases == ["reference"] else tech,
+                    f"{carrier} supply [{unit}]",
                     fontsize=7,
                     color=TEXT_PRIMARY,
                     pad=4,
-                    linespacing=1.1,
                 )
-        ax = axes[i, 0]
-        ax.set_ylim(*baseline_ranges[carrier])
-        ax.yaxis.set_major_locator(MultipleLocator(spec["tick_step"]))
-        ax.yaxis.set_major_formatter(lambda v, _: f"{v:,.0f}")
-        ax.set_ylabel(f"{carrier} supply [{unit}]", color=TEXT_PRIMARY)
-        # The changes on one axis, signed, labelled on the first panel only
-        first = axes[i, 2]
-        for ax in axes[i, 3:]:
-            ax.sharey(first)
-            ax.tick_params(axis="y", labelleft=False)
-        first.set_ylim(*ranges[carrier])
-        first.yaxis.set_major_locator(MultipleLocator(spec["tick_step"]))
-        first.yaxis.set_major_formatter(lambda v, _: signed(v))
-
-    # Titles of the two blocks, over the panel titles; blank lines keep room
-    # for them, as they overhang their panels and are not in the layout
-    plots.suptitle("\n\n", fontsize=8.5)
-    for ax, title in [(axes[0, 0], spec["titles"][0]), (axes[0, 2], spec["titles"][1])]:
-        ax.annotate(
-            title,
-            (0, 1),
-            xycoords="axes fraction",
-            xytext=(0, 26),
-            textcoords="offset points",
-            ha="left",
-            va="bottom",
-            fontsize=8.5,
-            color=TEXT_PRIMARY,
-            fontweight="bold",
-            linespacing=1.15,
-            annotation_clip=False,
-        ).set_in_layout(False)
+                continue
+            # The changes of a carrier on one axis, signed, labelled at the
+            # bottom only
+            if carrier in firsts:
+                ax.sharex(firsts[carrier])
+            else:
+                firsts[carrier] = ax
+                ax.set_xlim(*ranges[carrier])
+                ax.xaxis.set_major_locator(MultipleLocator(spec["tick_step"]))
+                ax.xaxis.set_major_formatter(lambda v, _: signed(v))
+            if r < last:
+                ax.tick_params(axis="x", labelbottom=False)
+            else:
+                ax.set_xlabel(
+                    f"Change of {carrier.lower()} supply [{unit}]",
+                    fontsize=6.5,
+                    color=TEXT_PRIMARY,
+                    labelpad=4,
+                )
 
     # Other in the legend only where it shows; else a note on what it holds
     other = df[(df["class"] == OTHER) & (df.value.abs() > 0.05)]
@@ -992,6 +1004,29 @@ def plot_supply_mix(df: pd.DataFrame, spec: dict) -> plt.Figure:
             text.set_fontweight("bold")
             text.set_color(TEXT_SECONDARY)
     return fig
+
+
+def block_heading(fig, ax: plt.Axes, title: str) -> None:
+    """
+    Writes the heading of a block of panels at the left of the figure on an
+    axes of no height across the panels, which keeps room for it in the layout
+    with an invisible text of as many lines.
+    """
+    ax.axis("off")
+    lines = title.count("\n") + 2
+    ax.text(0.5, 0.5, "\n".join(["X"] * lines), alpha=0, fontsize=8.5, va="center")
+    ax.annotate(
+        title,
+        (0, 0.5),
+        xycoords=(fig.transSubfigure, ax.transAxes),
+        ha="left",
+        va="center",
+        fontsize=8.5,
+        color=TEXT_PRIMARY,
+        fontweight="bold",
+        linespacing=1.15,
+        annotation_clip=False,
+    ).set_in_layout(False)
 
 
 class NetChangeHandle:
