@@ -1275,9 +1275,12 @@ def plot_land_use(df: pd.DataFrame, cap: pd.DataFrame, spec: dict) -> plt.Figure
     Draws the land of each class as horizontal stacked bars, one column per
     measure of land: the reference run per horizon on top, below the lower-
     and higher-cost run of each technology and, apart, of the combined
-    technologies, with the total beside each bar and the reference run of the
-    same horizon marked on the bars of the runs.
+    technologies. With change, the runs show their change from the reference
+    run of the same horizon (on an axis of their own), with the net change as
+    diamond and in percent beside the bar; else their land, with the total
+    beside the bar and the reference run marked on it.
     """
+    change = spec.get("change", False)
     measures = spec["measures"]
     horizons = [int(h) for h in spec["horizons"]]
     base_horizons = [int(h) for h in spec.get("baseline_horizons", horizons)]
@@ -1306,12 +1309,30 @@ def plot_land_use(df: pd.DataFrame, cap: pd.DataFrame, spec: dict) -> plt.Figure
     # Room for the totals beside the bars; columns as wide as their range
     tops = {
         m["title"]: max(
-            max(v for k, v in totals.items() if k[0] == m["title"]),
+            max(
+                v
+                for k, v in totals.items()
+                if k[0] == m["title"] and not (change and k[2] != "reference")
+            ),
             m.get("reference", {}).get("value", 0),
         )
         * 1.12
         for m in measures
     }
+    # Change of each class from the reference run of the same horizon, and
+    # the range of the changes of each measure, with room for the labels
+    deltas = {
+        k: v - bars[(k[0], "Baseline", "reference", k[3])]
+        for k, v in bars.items()
+        if k[2] != "reference"
+    }
+    ranges = {}
+    for m in measures:
+        d = [v for k, v in deltas.items() if k[0] == m["title"]]
+        low = min(min(v.clip(upper=0).sum() for v in d), 0)
+        high = max(max(v.clip(lower=0).sum() for v in d), 0)
+        span = high - low
+        ranges[m["title"]] = (low - 0.14 * span, high + 0.14 * span)
 
     fig = plt.figure(figsize=(PAGE_WIDTH, 7.6), facecolor=SURFACE, layout="constrained")
     fig.get_layout_engine().set(wspace=0.06, hspace=0.012)
@@ -1345,6 +1366,10 @@ def plot_land_use(df: pd.DataFrame, cap: pd.DataFrame, spec: dict) -> plt.Figure
             for case in cases:
                 bar_horizons = base_horizons if reference else horizons
                 for y, h in zip(ys[case], bar_horizons):
+                    if change and not reference:
+                        base = totals[(title, "Baseline", "reference", h)]
+                        change_bar(ax, y, deltas[(title, name, case, h)], colors, base)
+                        continue
                     left = 0.0
                     for cls, v in bars[(title, name, case, h)].items():
                         if v <= 0:
@@ -1384,7 +1409,7 @@ def plot_land_use(df: pd.DataFrame, cap: pd.DataFrame, spec: dict) -> plt.Figure
                             solid_capstyle="butt",
                             zorder=4,
                         )
-            if ref := measure.get("reference"):
+            if (ref := measure.get("reference")) and (reference or not change):
                 ax.axvline(
                     ref["value"],
                     color=AXIS,
@@ -1413,40 +1438,57 @@ def plot_land_use(df: pd.DataFrame, cap: pd.DataFrame, spec: dict) -> plt.Figure
                 ax.set_yticks(np.concatenate([ys[case] for case in cases]), [])
             else:
                 label_rows(ax, name, cases, ys, horizons, base_horizons, labels)
-            # One scale per measure, labelled below the baseline and the last
-            # panel, with the title over the baseline
-            if title in firsts:
-                ax.sharex(firsts[title])
+            # One scale per measure (and one for its changes), labelled below
+            # the baseline and the last panel, with the title over the baseline
+            scale = (title, change and not reference)
+            if scale in firsts:
+                ax.sharex(firsts[scale])
             else:
-                firsts[title] = ax
-                ax.set_xlim(0, tops[title])
-                ax.xaxis.set_major_locator(MultipleLocator(measure["tick_step"]))
-                ax.xaxis.set_major_formatter(lambda v, _: f"{v:,.0f}")
-                ax.set_title(title, fontsize=7, color=TEXT_PRIMARY, pad=4)
+                firsts[scale] = ax
+                if scale[1]:
+                    ax.set_xlim(*ranges[title])
+                    ax.xaxis.set_major_locator(
+                        MultipleLocator(
+                            measure.get("change_tick_step", measure["tick_step"])
+                        )
+                    )
+                    ax.xaxis.set_major_formatter(lambda v, _: signed(v))
+                else:
+                    ax.set_xlim(0, tops[title])
+                    ax.xaxis.set_major_locator(MultipleLocator(measure["tick_step"]))
+                    ax.xaxis.set_major_formatter(lambda v, _: f"{v:,.0f}")
+                if reference:
+                    ax.set_title(title, fontsize=7, color=TEXT_PRIMARY, pad=4)
             if not reference and r != panel_rows[-1]:
                 ax.tick_params(axis="x", labelbottom=False)
             elif r == panel_rows[-1]:
                 # A blank line below, which keeps a gap to the legend
-                ax.set_xlabel(" ", fontsize=6.5)
+                label = measure.get("change_label", "") if change else ""
+                ax.set_xlabel(
+                    f"{label}\n ", fontsize=6.5, color=TEXT_PRIMARY, labelpad=4
+                )
 
     notes = [line.format(rooftop=rooftop_share(cap, spec)) for line in spec["notes"]]
     fig.supxlabel("\n".join(notes), fontsize=6, color=TEXT_SECONDARY)
     present = set(df.loc[df.value > 1e-9, "class"])
     entries = [(Patch(color=colors[c]), c) for c in order if c in present]
-    entries.append(
-        (
-            plt.Line2D(
-                [],
-                [],
-                marker="|",
-                linestyle="",
-                markersize=7,
-                markeredgewidth=1.1,
-                color=TEXT_PRIMARY,
-            ),
-            "Baseline of the same year",
+    if change:
+        entries.append((NetChangeHandle("Net change"), ""))
+    else:
+        entries.append(
+            (
+                plt.Line2D(
+                    [],
+                    [],
+                    marker="|",
+                    linestyle="",
+                    markersize=7,
+                    markeredgewidth=1.1,
+                    color=TEXT_PRIMARY,
+                ),
+                "Baseline of the same year",
+            )
         )
-    )
     plots.legend(
         [h for h, _ in entries],
         [label for _, label in entries],
@@ -1458,8 +1500,60 @@ def plot_land_use(df: pd.DataFrame, cap: pd.DataFrame, spec: dict) -> plt.Figure
         handlelength=1.0,
         handletextpad=0.4,
         columnspacing=1.6,
+        handler_map={NetChangeHandle: NetChangeHandle},
     )
     return fig
+
+
+def change_bar(
+    ax: plt.Axes,
+    y: float,
+    delta: pd.Series,
+    colors: dict[str, str],
+    reference: float,
+) -> None:
+    """
+    Draws the change of each class as a stacked bar from zero (increases right,
+    decreases left), the net change as diamond and in percent of the
+    reference beside the outer end of the bar on its side.
+    """
+    pos = neg = 0.0
+    for cls, v in delta.items():
+        if abs(v) < 1e-9:
+            continue
+        ax.barh(
+            y,
+            v,
+            left=pos if v > 0 else neg,
+            height=0.72,
+            color=colors[cls],
+            edgecolor=SURFACE,
+            linewidth=0.5,
+            zorder=2,
+        )
+        pos += max(v, 0)
+        neg += min(v, 0)
+    net = pos + neg
+    ax.scatter(
+        net,
+        y,
+        marker="D",
+        s=14,
+        color=TEXT_PRIMARY,
+        edgecolor=SURFACE,
+        linewidth=0.7,
+        zorder=4,
+    )
+    ax.annotate(
+        f"{signed(100 * net / reference)}%",
+        (neg if net < 0 else pos, y),
+        textcoords="offset points",
+        xytext=(-4 if net < 0 else 4, 0),
+        ha="right" if net < 0 else "left",
+        va="center",
+        fontsize=5.5,
+        color=TEXT_SECONDARY,
+    )
 
 
 # --- main ---------------------------------------------------------------------

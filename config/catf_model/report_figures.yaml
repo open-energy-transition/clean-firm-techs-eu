@@ -219,6 +219,9 @@ supply_mix:
 # offshore wind and all other plants) take no land here.
 land_use:
   file: land_use
+  # Show the runs as change from the baseline of the same year; else their
+  # land, with the baseline marked on the bars
+  change: true
   set: advanced
   reference: baseline
   horizons: [2040, 2050]
@@ -228,8 +231,8 @@ land_use:
   case_labels: {low: low, high: high}
   titles:
     - Baseline
-    - "Land for wind and solar power when each advanced technology\nis added at its low or high cost"
-    - "Land for wind and solar power when all five are added together\nat their low or high cost"
+    - "Change of land for wind and solar power when each advanced technology\nis added at its low or high cost"
+    - "Change of land for wind and solar power when all five are added together\nat their low or high cost"
   # Colours of the supply mix figure
   classes:
     Onshore wind:
@@ -250,12 +253,16 @@ land_use:
     - title: "Total project area [thousand km²]"
       densities: {onwind: 3.0, solar: 69, solar-hsat: 45}
       tick_step: 100
+      change_tick_step: 100
+      change_label: "Change of total project area [thousand km²]"
       digits: 0
       # A vertical line for scale
       reference: {value: 302, label: "Area of Italy"}
     - title: "Direct footprint [thousand km²]"
       densities: {onwind: 333.3, solar: 69, solar-hsat: 45}
       tick_step: 5
+      change_tick_step: 5
+      change_label: "Change of direct footprint [thousand km²]"
       digits: 1
   # The share of rooftop PV in all PV capacity, given in the notes
   rooftop: {carrier: solar rooftop, of: [solar, solar-hsat, solar rooftop]}
