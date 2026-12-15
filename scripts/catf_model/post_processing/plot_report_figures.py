@@ -51,7 +51,7 @@ ZERO = "#4d4d4d"
 
 LOW_COLOR = "#1f6f9f"
 # Text of changes too small to label, which should recede
-SMALL_TEXT = "#8c8c8c"
+SMALL_TEXT = "#a6a6a6"
 HIGH_COLOR = "#c0602b"
 
 MINUS = "−"
@@ -505,7 +505,7 @@ def plot_sensitivity(df: pd.DataFrame, spec: dict, display: pd.DataFrame) -> plt
                     xytext=(5, 0),
                     ha="left",
                     va="center",
-                    fontsize=value_size,
+                    fontsize=0.85 * value_size,
                     color=SMALL_TEXT,
                     bbox=dict(facecolor=SURFACE, edgecolor="none", pad=0.3),
                     zorder=5,

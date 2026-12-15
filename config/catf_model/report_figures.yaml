@@ -49,12 +49,12 @@ sensitivity:
       - metric: cost_per_energy
         relative: true
         label_min: 1
-        small_text: <1%
+        small_text: <1
         title: "Cost per unit of final energy,\nchange from baseline [%]"
       - metric: co2_target_miss
         target_line: true
         label_min: 10
-        small_text: <10 Mt
+        small_text: <10
         title: "Emissions above CO2 target,\nchange from baseline [Mt/a]"
     # 2030 has no CO2 cap
     horizons: [2040, 2050]
@@ -70,7 +70,7 @@ sensitivity:
       - "Cost per unit of final energy: total system cost (Capex + Opex + CO2 cap penalty) divided by the final energy demand of the same run."
       - "Emissions above the CO2 target: net CO2 emissions above the cap (10% of 1990 emissions in 2040, net zero in 2050), emitted at the CO2 price ceiling."
       - "Advanced technologies are not available in the baseline; each row adds one (the last all five) at the lower or higher cost."
-      - "Values are shown for changes of at least 1% or 10 Mt; rows with smaller changes only are marked <1% or <10 Mt."
+      - "Values are shown for changes of at least 1% or 10 Mt; rows with smaller changes only are marked <1 or <10."
     sections:
       # All established technology costs are scaled by 0.75 and 1.33
       "Established technologies,\nalready in the baseline":
