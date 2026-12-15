@@ -28,8 +28,9 @@ CSV:
   ceiling of the set).
 - supply mix: the supply of each carrier (one row each) in the baseline, left,
   and its change when each advanced technology is added at its lower or higher
-  cost, right, on one scale. Supply is the positive balance of a group; groups
-  are merged into a few classes so the colours stay apart.
+  cost, right, with the changes of all carriers on one scale. Supply is the
+  positive balance of a group; groups are merged into a few classes so the
+  colours stay apart.
 """
 
 import argparse
@@ -697,8 +698,9 @@ def plot_supply_mix(df: pd.DataFrame, spec: dict) -> plt.Figure:
     """
     Draws the supply of each carrier per class as stacked bars, one row per
     carrier: the reference run per horizon on the left and its change in the
-    lower- and higher-cost run of each technology on the right, all on one
-    scale, with the net change of total supply as diamond.
+    lower- and higher-cost run of each technology on the right, each on its
+    own axis (the changes of all carriers on one scale), with the net change
+    of total supply as diamond.
     """
     carriers, techs = spec["carriers"], list(spec["technologies"])
     horizons = [int(h) for h in spec["horizons"]]
@@ -719,29 +721,40 @@ def plot_supply_mix(df: pd.DataFrame, spec: dict) -> plt.Figure:
         for key, d in df.groupby(["carrier", "technology", "case", "planning_horizon"])
     }
 
-    # One scale: the height of each row in proportion to its range
-    ranges = {}
+    # Range of the baseline (with room for the totals above the bars) and of
+    # the changes of each carrier; the changes of all carriers on one scale,
+    # the height of each row in proportion to the range of its changes
+    baseline_ranges, ranges = {}, {}
     for carrier in carriers:
-        extents = [stack_extent(p) for k, p in bars.items() if k[0] == carrier]
-        low = min(e[0] for e in extents)
-        high = max(e[1] for e in extents)
+        totals = [
+            stack_extent(p)[1]
+            for k, p in bars.items()
+            if k[0] == carrier and k[2] == "reference"
+        ]
+        baseline_ranges[carrier] = (0, max(totals) * 1.12)
+        extents = [
+            stack_extent(p)
+            for k, p in bars.items()
+            if k[0] == carrier and k[2] != "reference"
+        ]
+        low = min(min(e[0] for e in extents), 0)
+        high = max(max(e[1] for e in extents), 0)
         span = high - low
-        # Room for the baseline totals above the bars
-        ranges[carrier] = (low - 0.04 * span, high + 0.1 * span)
+        ranges[carrier] = (low - 0.05 * span, high + 0.05 * span)
     spans = [ranges[c][1] - ranges[c][0] for c in carriers]
 
     fig = plt.figure(
         figsize=(PAGE_WIDTH, 3.9 + 2.0), facecolor=SURFACE, layout="constrained"
     )
     # Widths in proportion to the x range of a panel, so the bars are as wide
-    # in all panels; a narrow empty column between baseline and changes
+    # in all panels; an empty column between baseline and changes, which have
+    # an axis each
     axes = fig.subplots(
         len(carriers),
         2 + len(techs),
-        sharey="row",
         squeeze=False,
         gridspec_kw={
-            "width_ratios": [1.6 * n, 0.5] + [3.0 * n - 0.8] * len(techs),
+            "width_ratios": [1.6 * n, 1.0] + [3.0 * n - 0.8] * len(techs),
             "height_ratios": spans,
         },
     )
@@ -829,10 +842,18 @@ def plot_supply_mix(df: pd.DataFrame, spec: dict) -> plt.Figure:
                     linespacing=1.1,
                 )
         ax = axes[i, 0]
-        ax.set_ylim(*ranges[carrier])
+        ax.set_ylim(*baseline_ranges[carrier])
         ax.yaxis.set_major_locator(MultipleLocator(spec["tick_step"]))
-        ax.yaxis.set_major_formatter(lambda v, _: f"{v:,.0f}".replace("-", MINUS))
+        ax.yaxis.set_major_formatter(lambda v, _: f"{v:,.0f}")
         ax.set_ylabel(f"{carrier} supply [{unit}]", color=TEXT_PRIMARY)
+        # The changes on one axis, signed, labelled on the first panel only
+        first = axes[i, 2]
+        for ax in axes[i, 3:]:
+            ax.sharey(first)
+            ax.tick_params(axis="y", labelleft=False)
+        first.set_ylim(*ranges[carrier])
+        first.yaxis.set_major_locator(MultipleLocator(spec["tick_step"]))
+        first.yaxis.set_major_formatter(lambda v, _: signed(v))
 
     # Titles of the two blocks, over the panel titles; blank lines keep room
     # for them, as they overhang their panels and are not in the layout

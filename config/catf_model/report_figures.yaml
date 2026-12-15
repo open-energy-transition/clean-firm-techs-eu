@@ -127,7 +127,8 @@ sensitivity:
 
 # Supply of each carrier (one row each) per class: the reference run on the
 # left and its change in the lower- and higher-cost run of each advanced
-# technology on the right, all on one scale (tick_step in TWh/a). Groups of
+# technology on the right, each on its own axis, the changes of all carriers
+# on one scale (tick_step in TWh/a). Groups of
 # catf_model.post_processing.energy_balances.report.groups are merged into
 # classes, stacked from zero in this order; groups in no class are Other.
 supply_mix:
