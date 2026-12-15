@@ -163,21 +163,26 @@ supply_mix:
   # deficiency and two more, in an order whose adjacent classes stay apart in
   # both stacks (dataviz palette validator)
   classes:
-    Advanced technology:
-      color: "#6a4ce2"
-      groups: [Advanced nuclear CHP, Enhanced geothermal, Fuel cells, Electrolysis, CHP CC, Gas power CC]
     Existing & planned nuclear:
       color: "#f47230"
       groups: [Existing & planned nuclear, Nuclear]
-    Wind:
-      color: "#257de0"
-      groups: [Wind]
+    # Brown: a tenth hue, apart from all but biomass green, so kept away from
+    # it; only in the electricity stack
+    Coal & lignite:
+      color: "#8f4f1f"
+      groups: [Coal & lignite]
     Hydro:
       color: "#ee7fac"
       groups: [Hydro]
+    Wind:
+      color: "#257de0"
+      groups: [Wind]
     Solar:
       color: "#f2a600"
       groups: [Solar]
+    Advanced technology:
+      color: "#6a4ce2"
+      groups: [Advanced nuclear CHP, Enhanced geothermal, Fuel cells, Electrolysis, CHP CC, Gas power CC]
     Heat pumps:
       color: "#00b894"
       groups: [Heat pumps]
@@ -192,8 +197,3 @@ supply_mix:
     Gas:
       color: "#ec4647"
       groups: [Gas power, Gas CHP, Gas boilers]
-    # Brown: a tenth hue, apart from all but biomass green, so stacked after
-    # gas; only in the electricity stack
-    Coal & lignite:
-      color: "#8f4f1f"
-      groups: [Coal & lignite]
