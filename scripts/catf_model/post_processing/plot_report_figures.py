@@ -621,6 +621,11 @@ def plot_sensitivity(df: pd.DataFrame, spec: dict, display: pd.DataFrame) -> plt
 
 # --- supply mix figure --------------------------------------------------------
 
+# y of the bars of the changes, in bar pitches: the higher-cost bar of a
+# horizon below the lower-cost one, a wider gap to the next horizon
+PAIR_OFFSET = 0.95
+PAIR_PITCH = PAIR_OFFSET + 1.8
+
 
 def supply_mix(balances: pd.DataFrame, spec: dict) -> pd.DataFrame:
     """
@@ -721,9 +726,11 @@ def plot_supply_mix(df: pd.DataFrame, spec: dict) -> plt.Figure:
     # the lower- and higher-cost runs of a horizon next to each other
     ys = {
         "reference": np.arange(nb) * 1.9,
-        "low": np.arange(n) * 3.0,
-        "high": np.arange(n) * 3.0 + 1.2,
+        "low": np.arange(n) * PAIR_PITCH,
+        "high": np.arange(n) * PAIR_PITCH + PAIR_OFFSET,
     }
+    # y range of a panel of changes: half a bar pitch beyond the outer bars
+    change_span = PAIR_PITCH * (n - 1) + PAIR_OFFSET + 1.2
     bars = {
         key: bar_parts(d, order)
         for key, d in df.groupby(["carrier", "technology", "case", "planning_horizon"])
@@ -794,7 +801,7 @@ def plot_supply_mix(df: pd.DataFrame, spec: dict) -> plt.Figure:
         height_ratios=[
             1e-3
             if kind == "heading"
-            else (1.9 * nb if cases == ["reference"] else 3.0 * n - 0.6)
+            else (1.9 * nb if cases == ["reference"] else change_span)
             for kind, _, cases in rows
         ],
         width_ratios=spans,
@@ -855,7 +862,7 @@ def plot_supply_mix(df: pd.DataFrame, spec: dict) -> plt.Figure:
             style_axis(ax, "x")
             # From the top down
             ax.set_ylim(
-                (1.9 * nb - 0.95, -0.95) if reference else (3.0 * n - 1.2, -0.6)
+                (1.9 * nb - 0.95, -0.95) if reference else (change_span - 0.6, -0.6)
             )
             ticks = np.concatenate([ys[case] for case in cases])
             if c > 0:
@@ -914,8 +921,9 @@ def plot_supply_mix(df: pd.DataFrame, spec: dict) -> plt.Figure:
             if r < last:
                 ax.tick_params(axis="x", labelbottom=False)
             else:
+                # A blank line below, which keeps a gap to the legend
                 ax.set_xlabel(
-                    f"Change of {carrier.lower()} supply [{unit}]",
+                    f"Change of {carrier.lower()} supply [{unit}]\n ",
                     fontsize=6.5,
                     color=TEXT_PRIMARY,
                     labelpad=4,
