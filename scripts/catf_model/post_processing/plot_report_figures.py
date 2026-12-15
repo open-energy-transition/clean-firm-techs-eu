@@ -442,14 +442,17 @@ def plot_sensitivity(df: pd.DataFrame, spec: dict, display: pd.DataFrame) -> plt
         label_min = block.get("label_min", 0)
         baseline = display.loc[horizon, metric]
         if horizon == block["horizons"][0]:
-            # Above the year of the first panel of the block
+            # Centred above the years of the panels of the block
+            panels = [a for a, s in zip(axes, slots) if s and s[0] is block]
             ax.annotate(
                 block["title"],
-                (0, 1),
-                xycoords="axes fraction",
+                (0.5, 1),
+                xycoords=lambda renderer, panels=panels: mtransforms.Bbox.union(
+                    [a.get_window_extent(renderer) for a in panels]
+                ),
                 xytext=(0, 30),
                 textcoords="offset points",
-                ha="left",
+                ha="center",
                 va="bottom",
                 fontsize=8.5,
                 color=TEXT_PRIMARY,
