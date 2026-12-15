@@ -732,11 +732,17 @@ def plot_supply_mix(df: pd.DataFrame, spec: dict) -> plt.Figure:
     # technologies and the combined ones
     changes = ["low", "high"]
     blocks = [
-        (spec["titles"][0], [("Baseline", ["reference"])]),
-        (spec["titles"][1], [(t, changes) for t in spec["technologies"]]),
+        (spec["titles"][0], [("Baseline", ["reference"])], None),
+        (spec["titles"][1], [(t, changes) for t in spec["technologies"]], None),
     ]
     if spec.get("combined"):
-        blocks.append((spec["titles"][2], [(t, changes) for t in spec["combined"]]))
+        blocks.append(
+            (
+                spec["titles"][2],
+                [(t, changes) for t in spec["combined"]],
+                combined_note(df, spec),
+            )
+        )
 
     # Net change of total supply of each run; where it stays below
     # net_min_share of the baseline supply in all runs of a carrier, a note
@@ -779,8 +785,8 @@ def plot_supply_mix(df: pd.DataFrame, spec: dict) -> plt.Figure:
     # A heading row of no height over each block; panel heights in proportion
     # to the y range of a panel, so the bars are as thick in all panels
     rows = []
-    for title, panels in blocks:
-        rows.append(("heading", title, None))
+    for title, panels, note in blocks:
+        rows.append(("heading", title, note))
         rows += [("panel", tech, cases) for tech, cases in panels]
     grid = plots.add_gridspec(
         len(rows),
@@ -797,7 +803,7 @@ def plot_supply_mix(df: pd.DataFrame, spec: dict) -> plt.Figure:
     last = max(r for r, row in enumerate(rows) if row[0] == "panel")
     for r, (kind, name, cases) in enumerate(rows):
         if kind == "heading":
-            block_heading(plots.add_subplot(grid[r, :]), name)
+            block_heading(plots.add_subplot(grid[r, :]), name, cases)
             continue
         reference = cases == ["reference"]
         for c, carrier in enumerate(carriers):
@@ -1006,27 +1012,107 @@ def plot_supply_mix(df: pd.DataFrame, spec: dict) -> plt.Figure:
     return fig
 
 
-def block_heading(ax: plt.Axes, title: str) -> None:
+def block_heading(ax: plt.Axes, title: str, note: str | None = None) -> None:
     """
-    Writes the heading of a block of panels centred on an axes of no height
-    across the panels, which keeps room for it in the layout with an
-    invisible text of as many lines.
+    Writes the heading of a block of panels, and a note below it, centred on
+    an axes of no height across the panels, which keeps room for them in the
+    layout with an invisible text of as many lines (in the size of the
+    heading, about 1.4 lines of the note each).
     """
     ax.axis("off")
-    lines = title.count("\n") + 2
-    ax.text(0.5, 0.5, "\n".join(["X"] * lines), alpha=0, fontsize=8.5, va="center")
+    lines = title.count("\n") + 1
+    if note:
+        lines += 0.7 * (note.count("\n") + 1)
+    reserve = "\n".join(["X"] * (int(lines + 0.99) + 1))
+    ax.text(0.5, 0.5, reserve, alpha=0, fontsize=8.5, va="center")
+    text = dict(
+        xycoords="axes fraction",
+        textcoords="offset points",
+        ha="center",
+        annotation_clip=False,
+    )
+    if not note:
+        ax.annotate(
+            title,
+            (0.5, 0.5),
+            xytext=(0, 0),
+            va="center",
+            fontsize=8.5,
+            color=TEXT_PRIMARY,
+            fontweight="bold",
+            linespacing=1.15,
+            **text,
+        ).set_in_layout(False)
+        return
+    # The heading and the note, together centred on the axes
+    height = 8.5 * 1.2 * (title.count("\n") + 1) + 6 * 1.2 * (note.count("\n") + 1)
+    top = height / 2
     ax.annotate(
         title,
         (0.5, 0.5),
-        xycoords="axes fraction",
-        ha="center",
-        va="center",
+        xytext=(0, top),
+        va="top",
         fontsize=8.5,
         color=TEXT_PRIMARY,
         fontweight="bold",
         linespacing=1.15,
-        annotation_clip=False,
+        **text,
     ).set_in_layout(False)
+    ax.annotate(
+        note,
+        (0.5, 0.5),
+        xytext=(0, top - 8.5 * 1.2 * (title.count("\n") + 1) - 3),
+        va="top",
+        fontsize=6,
+        color=TEXT_SECONDARY,
+        linespacing=1.2,
+        **text,
+    ).set_in_layout(False)
+
+
+def combined_note(df: pd.DataFrame, spec: dict) -> str:
+    """
+    Returns the note on the combined technologies: per carrier, the share of
+    each group of note_class in its supply, from the lowest to the highest in
+    the bars of the combined runs; the groups that supply in a single
+    technology run but not in the combined ones; then note_text.
+    """
+    cfg = spec["combined_note"]
+    names = cfg.get("names", {})
+
+    def name(group: str) -> str:
+        return names.get(group, group[0].lower() + group[1:])
+
+    def listing(items: list[str]) -> str:
+        return (
+            items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and " + items[-1]
+        )
+
+    keys = ["carrier", "group", "case", "planning_horizon"]
+    cls = df[df["class"] == cfg["class"]]
+    together = cls[cls.technology.isin(spec["combined"])]
+    together = together.groupby(keys).value.sum().reset_index()
+    total = together.groupby(["carrier", "case", "planning_horizon"]).value
+    together["share"] = 100 * together.value / total.transform("sum")
+    lines = []
+    for carrier in spec["carriers"]:
+        d = together[together.carrier == carrier]
+        share = d.groupby("group").share.agg(["min", "max"]).round()
+        share = share[share["max"] >= 1].sort_values("max", ascending=False)
+        items = [
+            f"{name(g)} {lo:.0f}%" if lo == hi else f"{name(g)} {lo:.0f}–{hi:.0f}%"
+            for g, (lo, hi) in share.iterrows()
+        ]
+        lines.append(f"{carrier}: {', '.join(items)}")
+    # Groups that supply in a single technology run, but not together
+    single = cls[~cls.technology.isin(spec["combined"]) & (cls.value.abs() > 1)]
+    supplying = together.groupby("group").value.sum().abs() > 1
+    nones = [g for g in single.group.unique() if not supplying.get(g, False)]
+    last = [cfg.get("text", "")]
+    if nones:
+        none = listing([name(g) for g in nones])
+        last.insert(0, f"{none[0].upper() + none[1:]} supply none;")
+    return "\n".join([cfg["lead"]] + lines + [" ".join(last).strip()])
 
 
 class NetChangeHandle:

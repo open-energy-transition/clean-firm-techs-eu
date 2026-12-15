@@ -152,6 +152,15 @@ supply_mix:
   # Apart from the single technologies, under the third title
   combined:
     "All five\ntogether": [low-advanced-all, high-advanced-all]
+  # Below the heading of the combined block: the share of each group of the
+  # class in its supply, per carrier, from the combined runs; then text
+  combined_note:
+    class: Advanced technology
+    lead: "Advanced technology in these bars, as share of its supply:"
+    names:
+      Advanced nuclear CHP: new-build nuclear
+      Electrolysis: electrolysis waste heat
+    text: carbon capture and iron-air storage do not show as supply.
   # Beside the bars of the lower- and higher-cost runs
   case_labels: {low: low, high: high}
   titles:
