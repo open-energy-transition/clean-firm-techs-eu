@@ -164,7 +164,7 @@ supply_mix:
   # Beside the bars of the lower- and higher-cost runs
   case_labels: {low: low, high: high}
   titles:
-    - Baseline mix
+    - "Electricity and heat supply in the baseline,\nwithout advanced technologies"
     - "Change from the baseline when each advanced technology\nis added at its low or high cost"
     - "Change from the baseline when all five are added together\nat their low or high cost"
   tick_step: 1000
