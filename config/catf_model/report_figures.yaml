@@ -230,7 +230,7 @@ land_use:
   combined: *combined_runs
   case_labels: {low: low, high: high}
   titles:
-    - Baseline
+    - "Land for wind and solar power in the baseline,\nwithout advanced technologies"
     - "Change of land for wind and solar power when each advanced technology\nis added at its low or high cost"
     - "Change of land for wind and solar power when all five are added together\nat their low or high cost"
   # Colours of the supply mix figure
