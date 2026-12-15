@@ -825,6 +825,8 @@ def plot_supply_mix(df: pd.DataFrame, spec: dict) -> plt.Figure:
             if i < len(carriers) - 1:
                 ax.tick_params(axis="x", labelbottom=False)
             else:
+                # A blank label below the years, which keeps a gap to the legend
+                ax.set_xlabel(" ", fontsize=6.5, labelpad=14)
                 centers = np.mean([xs[c] for c in cases], axis=0)
                 for x, h in zip(centers, horizons):
                     ax.annotate(
