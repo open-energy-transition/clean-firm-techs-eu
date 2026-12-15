@@ -158,7 +158,7 @@ supply_mix:
     class: Advanced technology
     lead: "Advanced technology in these bars, as share of its supply:"
     names:
-      Advanced nuclear CHP: new-build nuclear
+      Advanced nuclear CHP: new-build advanced nuclear
       Electrolysis: electrolysis waste heat
     text: carbon capture and iron-air storage do not show as supply.
   # Beside the bars of the lower- and higher-cost runs
