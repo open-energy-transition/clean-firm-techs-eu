@@ -908,14 +908,36 @@ def plot_supply_mix(df: pd.DataFrame, spec: dict) -> plt.Figure:
             fontsize=6,
             color=TEXT_SECONDARY,
         )
-    handles = [Patch(color=colors[c]) for c in names] + [
-        plt.Line2D([], [], marker="D", linestyle="", color=TEXT_PRIMARY, markersize=4)
-    ]
-    plots.legend(
-        handles,
-        names + ["Net change of total supply"],
+    # One legend row per set of carriers a class shows in: those of one carrier
+    # (in the order of the rows of panels), then those of all, with the net
+    # change; classes in stack order within a row
+    shown = df[df.value.abs() > 1e-6].groupby("class").carrier.unique()
+    groups = {(c,): c for c in carriers} | {tuple(carriers): "Both"}
+    rows = []
+    for key, heading in groups.items():
+        members = [
+            c for c in names if tuple(sorted(shown[c], key=carriers.index)) == key
+        ]
+        entries = [(Patch(color=colors[c]), c) for c in members]
+        if key == tuple(carriers):
+            marker = plt.Line2D(
+                [], [], marker="D", linestyle="", color=TEXT_PRIMARY, markersize=4
+            )
+            entries.append((marker, "Net change of total supply"))
+        if entries:
+            rows.append([(blank_handle(), f"{heading}:")] + entries)
+    placed = {label for row in rows for _, label in row}
+    if missing := [c for c in names if c not in placed]:
+        raise ValueError(f"Classes shown in only some carriers: {missing}.")
+    ncols = max(len(r) for r in rows)
+    rows = [r + [(blank_handle(), "")] * (ncols - len(r)) for r in rows]
+    # Legends fill column by column
+    entries = [row[i] for i in range(ncols) for row in rows]
+    legend = plots.legend(
+        [h for h, _ in entries],
+        [label for _, label in entries],
         loc="outside lower center",
-        ncols=5,
+        ncols=ncols,
         frameon=False,
         labelcolor=TEXT_PRIMARY,
         fontsize=6.5,
@@ -923,7 +945,17 @@ def plot_supply_mix(df: pd.DataFrame, spec: dict) -> plt.Figure:
         handletextpad=0.4,
         columnspacing=1.1,
     )
+    headings = {f"{h}:" for h in groups.values()}
+    for text in legend.get_texts():
+        if text.get_text() in headings:
+            text.set_fontweight("bold")
+            text.set_color(TEXT_SECONDARY)
     return fig
+
+
+def blank_handle() -> Patch:
+    """Returns an invisible legend handle, for headings and empty cells."""
+    return Patch(facecolor="none", edgecolor="none")
 
 
 # --- main ---------------------------------------------------------------------
