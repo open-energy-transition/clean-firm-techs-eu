@@ -729,9 +729,9 @@ def plot_supply_mix(df: pd.DataFrame, spec: dict) -> plt.Figure:
     # Range of the baseline (with room for the totals above the bars) and of
     # the changes of each carrier; the changes of all carriers on one scale,
     # the height of each row in proportion to the range of its changes
-    # Net change of total supply of each run; its value is written above the
-    # bar where it reaches net_min_share of the baseline supply in some run of
-    # a carrier, else a note says it stays below
+    # Net change of total supply of each run; where it stays below
+    # net_min_share of the baseline supply in all runs of a carrier, a note
+    # says so
     nets = {k: sum(v for _, v in p) for k, p in bars.items() if k[2] != "reference"}
     totals = {
         k[::3]: stack_extent(p)[1] for k, p in bars.items() if k[2] == "reference"
@@ -759,9 +759,7 @@ def plot_supply_mix(df: pd.DataFrame, spec: dict) -> plt.Figure:
         low = min(min(e[0] for e in extents), 0)
         high = max(max(e[1] for e in extents), 0)
         span = high - low
-        # Room for the net change values above the bars
-        top = 0.13 if show_net[carrier] else 0.05
-        ranges[carrier] = (low - 0.05 * span, high + top * span)
+        ranges[carrier] = (low - 0.05 * span, high + 0.05 * span)
     spans = [ranges[c][1] - ranges[c][0] for c in carriers]
 
     fig = plt.figure(
@@ -834,20 +832,6 @@ def plot_supply_mix(df: pd.DataFrame, spec: dict) -> plt.Figure:
                             linewidth=0.7,
                             zorder=4,
                         )
-                        if show_net[carrier]:
-                            # Upwards above the bar, as four values per panel
-                            # do not fit side by side
-                            ax.annotate(
-                                signed(pos + neg),
-                                (x, pos),
-                                textcoords="offset points",
-                                xytext=(0, 3),
-                                rotation=90,
-                                ha="center",
-                                va="bottom",
-                                fontsize=5,
-                                color=TEXT_PRIMARY,
-                            ).set_in_layout(False)
             ax.axhline(0, color=ZERO, linewidth=0.8, zorder=3)
             style_axis(ax, "y")
             reference = cases == ["reference"]
@@ -982,24 +966,15 @@ def plot_supply_mix(df: pd.DataFrame, spec: dict) -> plt.Figure:
         ]
         entries = [(Patch(color=colors[c]), c) for c in members]
         if key == tuple(carriers):
-            marker = plt.Line2D(
-                [], [], marker="D", linestyle="", color=TEXT_PRIMARY, markersize=4
-            )
-            entries.append((marker, net))
+            # Its label drawn with the marker, so it does not widen a column
+            entries.append((NetChangeHandle(net), ""))
         if entries:
             rows.append([(blank_handle(), f"{heading}:")] + entries)
     placed = {label for row in rows for _, label in row}
     if missing := [c for c in names if c not in placed]:
         raise ValueError(f"Classes shown in only some carriers: {missing}.")
     ncols = max(len(r) for r in rows)
-    # Blanks fill the short rows; the net change in the last column, so it does
-    # not widen a column of classes
-    rows = [
-        r[:-1] + [(blank_handle(), "")] * (ncols - len(r)) + r[-1:]
-        if r[-1][1] == net
-        else r + [(blank_handle(), "")] * (ncols - len(r))
-        for r in rows
-    ]
+    rows = [r + [(blank_handle(), "")] * (ncols - len(r)) for r in rows]
     # Legends fill column by column
     entries = [row[i] for i in range(ncols) for row in rows]
     legend = plots.legend(
@@ -1013,6 +988,7 @@ def plot_supply_mix(df: pd.DataFrame, spec: dict) -> plt.Figure:
         handlelength=1.0,
         handletextpad=0.4,
         columnspacing=1.1,
+        handler_map={NetChangeHandle: NetChangeHandle},
     )
     headings = {f"{h}:" for h in groups.values()}
     for text in legend.get_texts():
@@ -1020,6 +996,41 @@ def plot_supply_mix(df: pd.DataFrame, spec: dict) -> plt.Figure:
             text.set_fontweight("bold")
             text.set_color(TEXT_SECONDARY)
     return fig
+
+
+class NetChangeHandle:
+    """
+    Legend handle of the net change: a diamond with its label drawn beside it
+    in the handle box, so the label does not set the width of its column.
+    """
+
+    def __init__(self, label: str):
+        self.label = label
+
+    @staticmethod
+    def legend_artist(legend, orig_handle, fontsize, handlebox):
+        x0, y0 = -handlebox.xdescent, -handlebox.ydescent
+        width, height = handlebox.width, handlebox.height
+        marker = plt.Line2D(
+            [x0 + width / 2],
+            [y0 + height / 2],
+            marker="D",
+            linestyle="",
+            color=TEXT_PRIMARY,
+            markersize=4,
+        )
+        text = plt.Text(
+            x0 + width + legend.handletextpad * fontsize,
+            y0 + height / 2,
+            orig_handle.label,
+            va="center",
+            ha="left",
+            fontsize=fontsize,
+            color=TEXT_PRIMARY,
+        )
+        handlebox.add_artist(marker)
+        handlebox.add_artist(text)
+        return marker
 
 
 def blank_handle() -> Patch:
