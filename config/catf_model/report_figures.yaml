@@ -156,8 +156,8 @@ supply_mix:
   case_labels: {low: low, high: high}
   titles:
     - Baseline mix
-    - Change from the baseline when each advanced technology is added at its low or high cost
-    - Change from the baseline when all five are added together at their low or high cost
+    - "Change from the baseline when each advanced technology\nis added at its low or high cost"
+    - "Change from the baseline when all five are added together\nat their low or high cost"
   tick_step: 1000
   other_color: "#c9c9c9"
   # Other is in the legend if it reaches other_min (TWh/a) in a bar; else a

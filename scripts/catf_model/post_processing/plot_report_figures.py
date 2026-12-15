@@ -797,7 +797,7 @@ def plot_supply_mix(df: pd.DataFrame, spec: dict) -> plt.Figure:
     last = max(r for r, row in enumerate(rows) if row[0] == "panel")
     for r, (kind, name, cases) in enumerate(rows):
         if kind == "heading":
-            block_heading(plots, plots.add_subplot(grid[r, :]), name)
+            block_heading(plots.add_subplot(grid[r, :]), name)
             continue
         reference = cases == ["reference"]
         for c, carrier in enumerate(carriers):
@@ -1006,20 +1006,20 @@ def plot_supply_mix(df: pd.DataFrame, spec: dict) -> plt.Figure:
     return fig
 
 
-def block_heading(fig, ax: plt.Axes, title: str) -> None:
+def block_heading(ax: plt.Axes, title: str) -> None:
     """
-    Writes the heading of a block of panels at the left of the figure on an
-    axes of no height across the panels, which keeps room for it in the layout
-    with an invisible text of as many lines.
+    Writes the heading of a block of panels centred on an axes of no height
+    across the panels, which keeps room for it in the layout with an
+    invisible text of as many lines.
     """
     ax.axis("off")
     lines = title.count("\n") + 2
     ax.text(0.5, 0.5, "\n".join(["X"] * lines), alpha=0, fontsize=8.5, va="center")
     ax.annotate(
         title,
-        (0, 0.5),
-        xycoords=(fig.transSubfigure, ax.transAxes),
-        ha="left",
+        (0.5, 0.5),
+        xycoords="axes fraction",
+        ha="center",
         va="center",
         fontsize=8.5,
         color=TEXT_PRIMARY,
