@@ -138,7 +138,7 @@ supply_mix:
   horizons: [2040, 2050]
   carriers: [Electricity, Heat]
   technologies:
-    "New-build\nnuclear": [low-nuclear, high-nuclear]
+    "New-build\nCHP nuclear": [low-nuclear, high-nuclear]
     "Enhanced\ngeothermal": [low-geothermal, high-geothermal]
     Hydrogen: [low-hydrogen, high-hydrogen]
     "Carbon\ncapture": [low-ccs, high-ccs]
