@@ -903,7 +903,7 @@ def plot_supply_mix(df: pd.DataFrame, spec: dict) -> plt.Figure:
             else groups[0]
         )
         fig.supxlabel(
-            f"Not visible at this scale: Other ({listed}), at most "
+            f"Not visible at this scale: {listed}, together at most "
             f"{other_max:,.0f} {display_unit(other.unit.iloc[0])} per bar.",
             fontsize=6,
             color=TEXT_SECONDARY,
