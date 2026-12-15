@@ -883,22 +883,6 @@ def plot_supply_mix(df: pd.DataFrame, spec: dict) -> plt.Figure:
         first.set_ylim(*ranges[carrier])
         first.yaxis.set_major_locator(MultipleLocator(spec["tick_step"]))
         first.yaxis.set_major_formatter(lambda v, _: signed(v))
-        if not show_net[carrier]:
-            largest = max(abs(v) for k, v in nets.items() if k[0] == carrier)
-            first.annotate(
-                f"Net change of total {carrier.lower()} supply below "
-                f"{spec['net_min_share']:.0%} of the baseline in all runs (at most "
-                f"{largest:,.0f} {unit})",
-                (0, 1),
-                xycoords="axes fraction",
-                xytext=(0, 4),
-                textcoords="offset points",
-                ha="left",
-                va="bottom",
-                fontsize=6,
-                color=TEXT_SECONDARY,
-                annotation_clip=False,
-            ).set_in_layout(False)
 
     # Titles of the two blocks, over the panel titles; blank lines keep room
     # for them, as they overhang their panels and are not in the layout
@@ -932,6 +916,9 @@ def plot_supply_mix(df: pd.DataFrame, spec: dict) -> plt.Figure:
     hidden = other_max < spec["other_min"]
     present = set(df.loc[df.value.abs() > 1e-6, "class"])
     names = [c for c in order if c in present and not (c == OTHER and hidden)]
+    # Notes below the legend: what Other holds and which carriers barely
+    # change their total supply
+    notes = []
     if not other.empty:
         # The groups of Other, largest first
         size = other.assign(a=other.value.abs()).groupby("group").a.sum()
@@ -945,14 +932,23 @@ def plot_supply_mix(df: pd.DataFrame, spec: dict) -> plt.Figure:
             else groups[0]
         )
         unit = display_unit(other.unit.iloc[0])
-        fig.supxlabel(
+        notes.append(
             f"Not visible at this scale: {listed}, together at most "
             f"{other_max:,.0f} {unit} per bar."
             if hidden
-            else f"Other: {listed}.",
-            fontsize=6,
-            color=TEXT_SECONDARY,
+            else f"Other: {listed}."
         )
+    for carrier in carriers:
+        if not show_net[carrier]:
+            largest = max(abs(v) for k, v in nets.items() if k[0] == carrier)
+            unit = display_unit(df[df.carrier == carrier].unit.iloc[0])
+            notes.append(
+                f"Net change of total {carrier.lower()} supply below "
+                f"{spec['net_min_share']:.0%} of the baseline in all runs (at most "
+                f"{largest:,.0f} {unit})."
+            )
+    if notes:
+        fig.supxlabel("\n".join(notes), fontsize=6, color=TEXT_SECONDARY)
     # One legend row per set of carriers a class shows in: those of one carrier
     # (in the order of the rows of panels), then those of all, with the net
     # change; classes in stack order within a row
