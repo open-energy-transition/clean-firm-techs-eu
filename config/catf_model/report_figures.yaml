@@ -154,8 +154,8 @@ supply_mix:
   # note below the figure says what it holds and how large it gets
   other_min: 50
   # The eight hues of a categorical palette checked for colour vision
-  # deficiency, in an order whose adjacent classes stay apart in both stacks
-  # (dataviz palette validator)
+  # deficiency and a ninth, in an order whose adjacent classes stay apart in
+  # both stacks (dataviz palette validator)
   classes:
     Advanced technology:
       color: "#6a4ce2"
@@ -172,9 +172,14 @@ supply_mix:
     Solar:
       color: "#f2a600"
       groups: [Solar]
-    Electric heating:
+    Heat pumps:
       color: "#00b894"
-      groups: [Heat pumps, Resistive heaters]
+      groups: [Heat pumps]
+    # Plum: a ninth hue outside the categorical palette, checked against all
+    # eight and next to heat pumps and biomass in the heat stack
+    Resistive heaters:
+      color: "#9b2c6e"
+      groups: [Resistive heaters]
     Biomass:
       color: "#008a17"
       groups: [Biomass CHP, Biomass boilers]
