@@ -748,10 +748,13 @@ def plot_supply_mix(df: pd.DataFrame, spec: dict) -> plt.Figure:
     )
     # Gaps between the panels of the technologies and between the carriers
     fig.get_layout_engine().set(wspace=0.15, hspace=0.08)
+    # Panels and legend in a subfigure, so a note can go below the legend
+    plots = fig.subfigures(1, 1)
+    plots.set_facecolor(SURFACE)
     # Widths in proportion to the x range of a panel, so the bars are as wide
     # in all panels; an empty column between baseline and changes, which have
     # an axis each
-    axes = fig.subplots(
+    axes = plots.subplots(
         len(carriers),
         2 + len(techs),
         squeeze=False,
@@ -859,7 +862,7 @@ def plot_supply_mix(df: pd.DataFrame, spec: dict) -> plt.Figure:
 
     # Titles of the two blocks, over the panel titles; blank lines keep room
     # for them, as they overhang their panels and are not in the layout
-    fig.suptitle("\n\n", fontsize=8.5)
+    plots.suptitle("\n\n", fontsize=8.5)
     for ax, title in [(axes[0, 0], spec["titles"][0]), (axes[0, 2], spec["titles"][1])]:
         ax.annotate(
             title,
@@ -876,12 +879,39 @@ def plot_supply_mix(df: pd.DataFrame, spec: dict) -> plt.Figure:
             annotation_clip=False,
         ).set_in_layout(False)
 
+    # Other in the legend only where it shows; else a note on what it holds
+    other = df[(df["class"] == OTHER) & (df.value.abs() > 0.05)]
+    other_max = (
+        other.groupby(["carrier", "technology", "case", "planning_horizon"])
+        .value.sum()
+        .abs()
+        .max()
+        if not other.empty
+        else 0.0
+    )
+    hidden = other_max < spec["other_min"]
     present = set(df.loc[df.value.abs() > 1e-6, "class"])
-    names = [c for c in order if c in present]
+    names = [c for c in order if c in present and not (c == OTHER and hidden)]
+    if hidden and not other.empty:
+        named = sorted(set(other.group) - {OTHER})
+        groups = [g[0].lower() + g[1:] for g in named]
+        if OTHER in set(other.group):
+            groups.append("other small sources")
+        listed = (
+            ", ".join(groups[:-1]) + " and " + groups[-1]
+            if len(groups) > 1
+            else groups[0]
+        )
+        fig.supxlabel(
+            f"Not visible at this scale: Other ({listed}), at most "
+            f"{other_max:,.0f} {display_unit(other.unit.iloc[0])} per bar.",
+            fontsize=6,
+            color=TEXT_SECONDARY,
+        )
     handles = [Patch(color=colors[c]) for c in names] + [
         plt.Line2D([], [], marker="D", linestyle="", color=TEXT_PRIMARY, markersize=4)
     ]
-    fig.legend(
+    plots.legend(
         handles,
         names + ["Net change of total supply"],
         loc="outside lower center",

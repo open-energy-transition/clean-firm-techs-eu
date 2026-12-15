@@ -147,9 +147,12 @@ supply_mix:
   case_labels: {low: low, high: high}
   titles:
     - "Baseline\nmix"
-    - "Change from the baseline with each advanced\ntechnology at its low and high cost"
+    - "Change from the baseline when each advanced technology\nis added to it at its low or high cost"
   tick_step: 1000
   other_color: "#c9c9c9"
+  # Other is in the legend if it reaches other_min (TWh/a) in a bar; else a
+  # note below the figure says what it holds and how large it gets
+  other_min: 50
   # The eight hues of a categorical palette checked for colour vision
   # deficiency, in an order whose adjacent classes stay apart in both stacks
   # (dataviz palette validator)
