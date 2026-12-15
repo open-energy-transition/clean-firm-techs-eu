@@ -124,3 +124,56 @@ sensitivity:
         cases: [Lower cost, Higher cost]
         rows:
           All five together: [low-advanced-all, high-advanced-all]
+
+# Supply of each carrier (one row each) per class: the reference run on the
+# left and its change in the lower- and higher-cost run of each advanced
+# technology on the right, all on one scale (tick_step in TWh/a). Groups of
+# catf_model.post_processing.energy_balances.report.groups are merged into
+# classes, stacked from zero in this order; groups in no class are Other.
+supply_mix:
+  file: supply_mix
+  set: advanced
+  reference: baseline
+  horizons: [2040, 2050]
+  carriers: [Electricity, Heat]
+  technologies:
+    "New-build\nnuclear": [low-nuclear, high-nuclear]
+    "Enhanced\ngeothermal": [low-geothermal, high-geothermal]
+    Hydrogen: [low-hydrogen, high-hydrogen]
+    "Carbon\ncapture": [low-ccs, high-ccs]
+    "Iron-air\nstorage": [low-iron-air, high-iron-air]
+  # Below the bars of the lower- and higher-cost runs
+  case_labels: {low: low, high: high}
+  titles:
+    - "Baseline\nmix"
+    - "Change from the baseline with each advanced\ntechnology at its low and high cost"
+  tick_step: 1000
+  other_color: "#c9c9c9"
+  # The eight hues of a categorical palette checked for colour vision
+  # deficiency, in an order whose adjacent classes stay apart in both stacks
+  # (dataviz palette validator)
+  classes:
+    Advanced technology:
+      color: "#6a4ce2"
+      groups: [Advanced nuclear CHP, Enhanced geothermal, Fuel cells, Electrolysis, CHP CC, Gas power CC]
+    Existing & planned nuclear:
+      color: "#f47230"
+      groups: [Existing & planned nuclear, Nuclear]
+    Wind:
+      color: "#257de0"
+      groups: [Wind]
+    Hydro:
+      color: "#ee7fac"
+      groups: [Hydro]
+    Solar:
+      color: "#f2a600"
+      groups: [Solar]
+    Electric heating:
+      color: "#00b894"
+      groups: [Heat pumps, Resistive heaters]
+    Biomass:
+      color: "#008a17"
+      groups: [Biomass CHP, Biomass boilers]
+    Gas:
+      color: "#ec4647"
+      groups: [Gas power, Gas CHP, Gas boilers]
