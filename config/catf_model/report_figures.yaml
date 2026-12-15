@@ -144,7 +144,7 @@ supply_mix:
   # below this share of its baseline supply in all runs
   net_min_share: 0.01
   technologies:
-    "New-build\nadvanced nuclear": [low-nuclear, high-nuclear]
+    "New-build\nadvanced\nnuclear": [low-nuclear, high-nuclear]
     "Enhanced\ngeothermal": [low-geothermal, high-geothermal]
     Hydrogen: [low-hydrogen, high-hydrogen]
     "Carbon\ncapture": [low-ccs, high-ccs]
