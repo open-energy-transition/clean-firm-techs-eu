@@ -1155,7 +1155,7 @@ sector:
   enhanced_geothermal:
     enable: false
     flexible: true
-    max_hours: 240
+    max_hours: 24
     max_boost: 0.25
     var_cf: true
     sustainability_factor: 0.0025
