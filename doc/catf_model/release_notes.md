@@ -7,7 +7,7 @@
 <!-- Upcoming Release -->
 <!-- ================= -->
 
-* Add the supply mix figure of the final report (`supply_mix` in `config/catf_model/report_figures.yaml`): the electricity and heat supply of the baseline and its change with each advanced technology at its low and high cost in 2040 and 2050, with the technology groups merged into nine colour-blind-safe classes.
+* Add the supply mix figure of the final report (`supply_mix` in `config/catf_model/report_figures.yaml`): the electricity and heat supply of the baseline in 2030, 2040 and 2050 and its change with each advanced technology at its low and high cost in 2040 and 2050, with the net change of total supply, and with the technology groups merged into nine colour-blind-safe classes.
 
 * Add the sensitivity figure of the final report (`scripts/catf_model/post_processing/plot_report_figures.py`, set in `config/catf_model/report_figures.yaml`), which compares runs of several scenario sets outside of Snakemake: a tornado chart of the change of the cost per unit of final energy and of the emissions above the CO2 target in 2040 and 2050 for the established-technology costs, demand, demand flexibility, transmission expansion, the CO2 price ceiling and the advanced technologies, one at a time and all together ([#89](https://github.com/open-energy-transition/clean-firm-techs-eu/pull/89)).
 

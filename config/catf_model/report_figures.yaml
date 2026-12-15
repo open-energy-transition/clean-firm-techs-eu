@@ -135,8 +135,14 @@ supply_mix:
   file: supply_mix
   set: advanced
   reference: baseline
+  # Horizons of the changes and of the baseline; the advanced technologies
+  # cannot be built before 2040
   horizons: [2040, 2050]
+  baseline_horizons: [2030, 2040, 2050]
   carriers: [Electricity, Heat]
+  # Net changes of total supply are written above the bars of a carrier if
+  # one reaches this share of its baseline supply; else a note says so
+  net_min_share: 0.01
   technologies:
     "New-build\nCHP nuclear": [low-nuclear, high-nuclear]
     "Enhanced\ngeothermal": [low-geothermal, high-geothermal]

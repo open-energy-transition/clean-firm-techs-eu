@@ -630,6 +630,7 @@ def supply_mix(balances: pd.DataFrame, spec: dict) -> pd.DataFrame:
     """
     group_class = {g: c for c, v in spec["classes"].items() for g in v["groups"]}
     horizons = [int(h) for h in spec["horizons"]]
+    base_horizons = [int(h) for h in spec.get("baseline_horizons", horizons)]
     reference = spec["reference"]
     bars = [("Baseline", "reference", reference)] + [
         (tech, case, run)
@@ -639,7 +640,8 @@ def supply_mix(balances: pd.DataFrame, spec: dict) -> pd.DataFrame:
     rows = []
     for carrier in spec["carriers"]:
         df = balances[
-            (balances.carrier == carrier) & balances.planning_horizon.isin(horizons)
+            (balances.carrier == carrier)
+            & balances.planning_horizon.isin(horizons + base_horizons)
         ]
         if df.empty:
             raise ValueError(f"No energy balance summary rows for {carrier}.")
@@ -653,7 +655,7 @@ def supply_mix(balances: pd.DataFrame, spec: dict) -> pd.DataFrame:
         for tech, case, run in bars:
             if run not in supply.index.unique("scenario"):
                 raise ValueError(f"Run {run} not in the energy balance summary.")
-            for h in horizons:
+            for h in base_horizons if case == "reference" else horizons:
                 value = supply.loc[(run, h)]
                 if case != "reference":
                     value = value - supply.loc[(reference, h)]
@@ -709,10 +711,13 @@ def plot_supply_mix(df: pd.DataFrame, spec: dict) -> plt.Figure:
     colors[OTHER] = spec["other_color"]
     labels = spec["case_labels"]
     n = len(horizons)
+    # The baseline can show more horizons than the changes
+    base_horizons = [int(h) for h in spec.get("baseline_horizons", horizons)]
+    nb = len(base_horizons)
     # x of the bars of each horizon: the baseline bars apart for their totals,
     # the lower- and higher-cost runs of a horizon side by side
     xs = {
-        "reference": np.arange(n) * 1.9,
+        "reference": np.arange(nb) * 1.9,
         "low": np.arange(n) * 3.0,
         "high": np.arange(n) * 3.0 + 1.2,
     }
@@ -724,6 +729,20 @@ def plot_supply_mix(df: pd.DataFrame, spec: dict) -> plt.Figure:
     # Range of the baseline (with room for the totals above the bars) and of
     # the changes of each carrier; the changes of all carriers on one scale,
     # the height of each row in proportion to the range of its changes
+    # Net change of total supply of each run; its value is written above the
+    # bar where it reaches net_min_share of the baseline supply in some run of
+    # a carrier, else a note says it stays below
+    nets = {k: sum(v for _, v in p) for k, p in bars.items() if k[2] != "reference"}
+    totals = {
+        k[::3]: stack_extent(p)[1] for k, p in bars.items() if k[2] == "reference"
+    }
+    net_share = {
+        carrier: max(
+            abs(v) / totals[(carrier, k[3])] for k, v in nets.items() if k[0] == carrier
+        )
+        for carrier in carriers
+    }
+    show_net = {c: net_share[c] >= spec["net_min_share"] for c in carriers}
     baseline_ranges, ranges = {}, {}
     for carrier in carriers:
         totals = [
@@ -740,7 +759,9 @@ def plot_supply_mix(df: pd.DataFrame, spec: dict) -> plt.Figure:
         low = min(min(e[0] for e in extents), 0)
         high = max(max(e[1] for e in extents), 0)
         span = high - low
-        ranges[carrier] = (low - 0.05 * span, high + 0.05 * span)
+        # Room for the net change values above the bars
+        top = 0.13 if show_net[carrier] else 0.05
+        ranges[carrier] = (low - 0.05 * span, high + top * span)
     spans = [ranges[c][1] - ranges[c][0] for c in carriers]
 
     fig = plt.figure(
@@ -759,7 +780,7 @@ def plot_supply_mix(df: pd.DataFrame, spec: dict) -> plt.Figure:
         2 + len(techs),
         squeeze=False,
         gridspec_kw={
-            "width_ratios": [1.9 * n, 0.4] + [3.0 * n - 0.6] * len(techs),
+            "width_ratios": [1.9 * nb, 0.4] + [3.0 * n - 0.6] * len(techs),
             "height_ratios": spans,
         },
     )
@@ -771,7 +792,8 @@ def plot_supply_mix(df: pd.DataFrame, spec: dict) -> plt.Figure:
         ]
         for ax, tech, cases in panels:
             for case in cases:
-                for x, h in zip(xs[case], horizons):
+                bar_horizons = base_horizons if case == "reference" else horizons
+                for x, h in zip(xs[case], bar_horizons):
                     parts = bars.get((carrier, tech, case, h), [])
                     pos = neg = 0.0
                     for cls, v in parts:
@@ -812,10 +834,26 @@ def plot_supply_mix(df: pd.DataFrame, spec: dict) -> plt.Figure:
                             linewidth=0.7,
                             zorder=4,
                         )
+                        if show_net[carrier]:
+                            # Upwards above the bar, as four values per panel
+                            # do not fit side by side
+                            ax.annotate(
+                                signed(pos + neg),
+                                (x, pos),
+                                textcoords="offset points",
+                                xytext=(0, 3),
+                                rotation=90,
+                                ha="center",
+                                va="bottom",
+                                fontsize=5,
+                                color=TEXT_PRIMARY,
+                            ).set_in_layout(False)
             ax.axhline(0, color=ZERO, linewidth=0.8, zorder=3)
             style_axis(ax, "y")
             reference = cases == ["reference"]
-            ax.set_xlim((-0.95, 1.9 * n - 0.95) if reference else (-0.6, 3.0 * n - 1.2))
+            ax.set_xlim(
+                (-0.95, 1.9 * nb - 0.95) if reference else (-0.6, 3.0 * n - 1.2)
+            )
             # The case of each bar, then the year below each pair (or bar)
             ticks = np.concatenate([xs[c] for c in cases])
             ax.set_xticks(
@@ -828,7 +866,7 @@ def plot_supply_mix(df: pd.DataFrame, spec: dict) -> plt.Figure:
                 # A blank label below the years, which keeps a gap to the legend
                 ax.set_xlabel(" ", fontsize=6.5, labelpad=14)
                 centers = np.mean([xs[c] for c in cases], axis=0)
-                for x, h in zip(centers, horizons):
+                for x, h in zip(centers, base_horizons if reference else horizons):
                     ax.annotate(
                         str(h),
                         (x, 0),
@@ -861,6 +899,22 @@ def plot_supply_mix(df: pd.DataFrame, spec: dict) -> plt.Figure:
         first.set_ylim(*ranges[carrier])
         first.yaxis.set_major_locator(MultipleLocator(spec["tick_step"]))
         first.yaxis.set_major_formatter(lambda v, _: signed(v))
+        if not show_net[carrier]:
+            largest = max(abs(v) for k, v in nets.items() if k[0] == carrier)
+            first.annotate(
+                f"Net change of total {carrier.lower()} supply below "
+                f"{spec['net_min_share']:.0%} of the baseline in all runs (at most "
+                f"{largest:,.0f} {unit})",
+                (0, 1),
+                xycoords="axes fraction",
+                xytext=(0, 4),
+                textcoords="offset points",
+                ha="left",
+                va="bottom",
+                fontsize=6,
+                color=TEXT_SECONDARY,
+                annotation_clip=False,
+            ).set_in_layout(False)
 
     # Titles of the two blocks, over the panel titles; blank lines keep room
     # for them, as they overhang their panels and are not in the layout
@@ -894,8 +948,10 @@ def plot_supply_mix(df: pd.DataFrame, spec: dict) -> plt.Figure:
     hidden = other_max < spec["other_min"]
     present = set(df.loc[df.value.abs() > 1e-6, "class"])
     names = [c for c in order if c in present and not (c == OTHER and hidden)]
-    if hidden and not other.empty:
-        named = sorted(set(other.group) - {OTHER})
+    if not other.empty:
+        # The groups of Other, largest first
+        size = other.assign(a=other.value.abs()).groupby("group").a.sum()
+        named = [g for g in size.sort_values(ascending=False).index if g != OTHER]
         groups = [g[0].lower() + g[1:] for g in named]
         if OTHER in set(other.group):
             groups.append("other small sources")
@@ -904,9 +960,12 @@ def plot_supply_mix(df: pd.DataFrame, spec: dict) -> plt.Figure:
             if len(groups) > 1
             else groups[0]
         )
+        unit = display_unit(other.unit.iloc[0])
         fig.supxlabel(
             f"Not visible at this scale: {listed}, together at most "
-            f"{other_max:,.0f} {display_unit(other.unit.iloc[0])} per bar.",
+            f"{other_max:,.0f} {unit} per bar."
+            if hidden
+            else f"Other: {listed}.",
             fontsize=6,
             color=TEXT_SECONDARY,
         )
