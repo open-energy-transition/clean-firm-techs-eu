@@ -160,7 +160,7 @@ supply_mix:
   # note below the figure says what it holds and how large it gets
   other_min: 50
   # The eight hues of a categorical palette checked for colour vision
-  # deficiency and a ninth, in an order whose adjacent classes stay apart in
+  # deficiency and two more, in an order whose adjacent classes stay apart in
   # both stacks (dataviz palette validator)
   classes:
     Advanced technology:
@@ -192,3 +192,8 @@ supply_mix:
     Gas:
       color: "#ec4647"
       groups: [Gas power, Gas CHP, Gas boilers]
+    # Brown: a tenth hue, apart from all but biomass green, so stacked after
+    # gas; only in the electricity stack
+    Coal & lignite:
+      color: "#8f4f1f"
+      groups: [Coal & lignite]
