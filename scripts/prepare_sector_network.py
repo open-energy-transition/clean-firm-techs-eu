@@ -7120,7 +7120,6 @@ def add_enhanced_geothermal(
                 p_max_pu=boost,
                 max_hours=max_hours,
                 cyclic_state_of_charge=True,
-                marginal_cost=0.1 #cost added to avoid numeric troubles without which the flexible constraint is not binding and the solver may not converge
             )
 
 

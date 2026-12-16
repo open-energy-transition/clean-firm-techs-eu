@@ -291,6 +291,10 @@ high-geothermal:
         Link:
           geothermal heat:   # EGS wells: new build from 2040
             p_nom_max: {2030: 0, 2040: 1, 2050: 1}
+      absolute:
+        StorageUnit: &egs_reservoir_absolute
+          geothermal heat:      # EGS reservoir (flexible operation)
+            marginal_cost: 0.1  # EUR/MWh, to keep the solver stable
   catf_model:
     reuse_solved: *reuse_2030
     cost_overwrites: &egs_cost_overwrites
@@ -314,6 +318,8 @@ low-geothermal:
         Link:
           geothermal heat:
             p_nom_max: {2030: 0, 2040: 1, 2050: 1}
+      absolute:
+        StorageUnit: *egs_reservoir_absolute
   catf_model:
     reuse_solved: *reuse_2030
     cost_overwrites: *egs_cost_overwrites
@@ -521,6 +527,7 @@ high-advanced-all:
       absolute:
         Link:
           <<: [*nuclear_links, *hydrogen_links, *ccs_links]
+        StorageUnit: *egs_reservoir_absolute
       factor: *egs_factor
   catf_model:
     reuse_solved: *reuse_2030
@@ -540,6 +547,7 @@ low-advanced-all:
       absolute:
         Link:
           <<: [*nuclear_links, *hydrogen_links, *ccs_links]
+        StorageUnit: *egs_reservoir_absolute
       factor: *egs_factor
   catf_model:
     reuse_solved: *reuse_2030
