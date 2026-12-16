@@ -17,9 +17,11 @@ split into capex, opex and the penalty of the CO2 load sink, a slack that is
 used when the CO2 cap cannot be met.
 
 Writes one long-format CSV with the columns scenario, planning_horizon,
-statistic, panel, group, value and unit: capacity in GW (storage in GWh),
-generation and demand in TWh, costs in bn EUR/a. The system costs are also
-written as a table with one row per run and horizon.
+statistic, panel, group, value, unit and percent_of_panel: capacity in GW
+(storage in GWh), generation and demand in TWh, costs in bn EUR/a. For
+capacities, generation and demand, percent_of_panel is the share of the group
+in the panel total of the run and horizon in %; it is empty for costs. The
+system costs are also written as a table with one row per run and horizon.
 """
 
 import logging
@@ -27,6 +29,7 @@ import logging
 import pandas as pd
 
 from scripts._helpers import configure_logging, set_scenario_config
+from scripts.catf_model.post_processing.export_statistics import percent_of_panel
 
 logger = logging.getLogger(__name__)
 
@@ -42,6 +45,17 @@ UNITS = {
 
 # Divisor from the exported MW or MWh to the summary unit
 DIVISORS = {"GW": 1e3, "GWh": 1e3, "TWh": 1e6}
+
+COLUMNS = [
+    "scenario",
+    "planning_horizon",
+    "statistic",
+    "panel",
+    "group",
+    "value",
+    "unit",
+    "percent_of_panel",
+]
 
 
 def group_mapping(groups: dict, panel: str) -> dict[str, str]:
@@ -100,6 +114,7 @@ def summarise(
             .value.sum()
             .reset_index()
         )
+        data["percent_of_panel"] = percent_of_panel(data, ["panel"])
         data.insert(0, "scenario", run)
         data.insert(1, "planning_horizon", horizon)
         tables.append(data)
@@ -109,9 +124,7 @@ def summarise(
 
     data = pd.concat(tables, ignore_index=True)
     data.insert(2, "statistic", statistic)
-    return data[
-        ["scenario", "planning_horizon", "statistic", "panel", "group", "value", "unit"]
-    ]
+    return data[COLUMNS]
 
 
 def summarise_costs(paths: list[str], keys: list[tuple[str, int]]) -> pd.DataFrame:
@@ -226,17 +239,7 @@ if __name__ == "__main__":
             summarise(snakemake.input.capacities, keys, "capacities", groups),
             summarise(snakemake.input.generation, keys, "generation", groups),
             summarise(snakemake.input.demand, keys, "demand", sectors),
-            costs[
-                [
-                    "scenario",
-                    "planning_horizon",
-                    "statistic",
-                    "panel",
-                    "group",
-                    "value",
-                    "unit",
-                ]
-            ],
+            costs.reindex(columns=COLUMNS),
         ],
         ignore_index=True,
     )
