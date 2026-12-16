@@ -16,13 +16,21 @@ sets, the script runs outside of Snakemake::
         --set advanced=results/catf/comparison_plots/advanced \\
         --set lower-co2-price=<folder> --out results/catf/report_figures
 
-Each figure is a tornado chart of the change of metrics from the baseline:
-a bar for the low and the high run of each row, with one block of panels per
-metric and one panel per planning horizon. It is saved as PNG and PDF, with the
-plotted values as CSV. Metrics are total system cost (Capex + Opex + CO2 cap
-penalty), cost per unit of final energy, net CO2 emissions (the sum of the CO2
-balance of the energy balance summary) and emissions above the CO2 target (the
-CO2 cap penalty divided by the CO2 price ceiling of the set).
+Two kinds of figures are made, each as PNG and PDF with the plotted values as
+CSV:
+
+- sensitivity: a tornado chart of the change of metrics from the baseline, a
+  bar for the low and the high run of each row, with one block of panels per
+  metric and one panel per planning horizon. Metrics are total system cost
+  (Capex + Opex + CO2 cap penalty), cost per unit of final energy, net CO2
+  emissions (the sum of the CO2 balance of the energy balance summary) and
+  emissions above the CO2 target (the CO2 cap penalty divided by the CO2 price
+  ceiling of the set).
+- supply mix: the supply of each carrier (one row each) in the baseline, left,
+  and its change when each advanced technology is added at its lower or higher
+  cost, right, with the changes of all carriers on one scale. Supply is the
+  positive balance of a group; groups are merged into a few classes so the
+  colours stay apart.
 """
 
 import argparse
@@ -35,7 +43,8 @@ import numpy as np
 import pandas as pd
 import yaml
 from matplotlib.offsetbox import AnnotationBbox, HPacker, TextArea
-from matplotlib.ticker import MaxNLocator
+from matplotlib.patches import Patch
+from matplotlib.ticker import MaxNLocator, MultipleLocator
 
 logger = logging.getLogger(__name__)
 
@@ -55,6 +64,8 @@ SMALL_TEXT = "#a6a6a6"
 HIGH_COLOR = "#c0602b"
 
 MINUS = "−"
+# Class of the supply groups in no class
+OTHER = "Other"
 
 plt.rcParams.update(
     {
@@ -87,6 +98,11 @@ def style_axis(ax: plt.Axes, grid_axis: str) -> None:
     ax.tick_params(colors=TEXT_SECONDARY, length=0, pad=3)
     for side in ["top", "right", "left", "bottom"]:
         ax.spines[side].set_visible(False)
+
+
+def display_unit(unit: str) -> str:
+    """Returns an annual unit for the plot, e.g. TWh_el -> TWh/a."""
+    return f"{unit.split('_')[0]}/a"
 
 
 def save(fig: plt.Figure, out: Path, name: str, table: pd.DataFrame) -> None:
@@ -603,6 +619,550 @@ def plot_sensitivity(df: pd.DataFrame, spec: dict, display: pd.DataFrame) -> plt
     return fig
 
 
+# --- supply mix figure --------------------------------------------------------
+
+# y of the bars of the changes, in bar pitches: the higher-cost bar of a
+# horizon below the lower-cost one, a wider gap to the next horizon
+PAIR_OFFSET = 0.95
+PAIR_PITCH = PAIR_OFFSET + 1.8
+
+
+def supply_mix(balances: pd.DataFrame, spec: dict) -> pd.DataFrame:
+    """
+    Returns the supply of each carrier per group and class (long format) in the
+    reference run (case reference) and its change from there in the runs of
+    each technology and of the combined technologies (case low or high), with
+    groups in no class as Other.
+    """
+    group_class = {g: c for c, v in spec["classes"].items() for g in v["groups"]}
+    horizons = [int(h) for h in spec["horizons"]]
+    base_horizons = [int(h) for h in spec.get("baseline_horizons", horizons)]
+    reference = spec["reference"]
+    techs = spec["technologies"] | spec.get("combined", {})
+    bars = [("Baseline", "reference", reference)] + [
+        (tech, case, run)
+        for tech, runs in techs.items()
+        for case, run in parse_row(runs).items()
+    ]
+    rows = []
+    for carrier in spec["carriers"]:
+        df = balances[
+            (balances.carrier == carrier)
+            & balances.planning_horizon.isin(horizons + base_horizons)
+        ]
+        if df.empty:
+            raise ValueError(f"No energy balance summary rows for {carrier}.")
+        supply = df.assign(value=df.value.clip(lower=0)).pivot_table(
+            index=["scenario", "planning_horizon"],
+            columns="group",
+            values="value",
+            aggfunc="sum",
+            fill_value=0.0,
+        )
+        for tech, case, run in bars:
+            if run not in supply.index.unique("scenario"):
+                raise ValueError(f"Run {run} not in the energy balance summary.")
+            for h in base_horizons if case == "reference" else horizons:
+                value = supply.loc[(run, h)]
+                if case != "reference":
+                    value = value - supply.loc[(reference, h)]
+                rows += [
+                    {
+                        "carrier": carrier,
+                        "technology": tech,
+                        "case": case,
+                        "run": run,
+                        "planning_horizon": h,
+                        "group": group,
+                        "class": group_class.get(group, OTHER),
+                        "value": v,
+                        "unit": df.unit.iloc[0],
+                    }
+                    for group, v in value.items()
+                ]
+    return pd.DataFrame(rows)
+
+
+def bar_parts(d: pd.DataFrame, order: list[str]) -> list[tuple[str, float]]:
+    """
+    Returns the (class, value) segments of a bar in stack order, with Other
+    split in its positive and negative part, so offsetting changes show.
+    """
+    by_class = d.groupby("class").value.sum()
+    other = d[d["class"] == OTHER].value
+    parts = [(c, by_class.get(c, 0.0)) for c in order if c != OTHER]
+    return parts + [
+        (OTHER, other.clip(lower=0).sum()),
+        (OTHER, other.clip(upper=0).sum()),
+    ]
+
+
+def stack_extent(parts: list[tuple[str, float]]) -> tuple[float, float]:
+    """Returns the bottom and top of a stacked bar."""
+    values = [v for _, v in parts]
+    return sum(v for v in values if v < 0), sum(v for v in values if v > 0)
+
+
+def plot_supply_mix(df: pd.DataFrame, spec: dict) -> plt.Figure:
+    """
+    Draws the supply of each carrier per class as horizontal stacked bars, one
+    column per carrier: the reference run per horizon on top, below its change
+    in the lower- and higher-cost run of each technology and, apart, of the
+    combined technologies; the baseline and the changes on an axis each (the
+    changes of a carrier on one scale), with the net change of total supply as
+    diamond.
+    """
+    carriers = spec["carriers"]
+    horizons = [int(h) for h in spec["horizons"]]
+    order = list(spec["classes"]) + [OTHER]
+    colors = {c: v["color"] for c, v in spec["classes"].items()}
+    colors[OTHER] = spec["other_color"]
+    labels = spec["case_labels"]
+    n = len(horizons)
+    # The baseline can show more horizons than the changes
+    base_horizons = [int(h) for h in spec.get("baseline_horizons", horizons)]
+    nb = len(base_horizons)
+    # y of the bars of each horizon, from the top: the baseline bars apart,
+    # the lower- and higher-cost runs of a horizon next to each other
+    ys = {
+        "reference": np.arange(nb) * 1.9,
+        "low": np.arange(n) * PAIR_PITCH,
+        "high": np.arange(n) * PAIR_PITCH + PAIR_OFFSET,
+    }
+    # y range of a panel of changes: half a bar pitch beyond the outer bars
+    change_span = PAIR_PITCH * (n - 1) + PAIR_OFFSET + 1.2
+    bars = {
+        key: bar_parts(d, order)
+        for key, d in df.groupby(["carrier", "technology", "case", "planning_horizon"])
+    }
+    # Blocks of panel rows under a heading each: the baseline, the single
+    # technologies and the combined ones
+    changes = ["low", "high"]
+    blocks = [
+        (spec["titles"][0], [("Baseline", ["reference"])], None),
+        (spec["titles"][1], [(t, changes) for t in spec["technologies"]], None),
+    ]
+    if spec.get("combined"):
+        blocks.append(
+            (
+                spec["titles"][2],
+                [(t, changes) for t in spec["combined"]],
+                combined_note(df, spec),
+            )
+        )
+
+    # Net change of total supply of each run; where it stays below
+    # net_min_share of the baseline supply in all runs of a carrier, a note
+    # says so
+    nets = {k: sum(v for _, v in p) for k, p in bars.items() if k[2] != "reference"}
+    totals = {
+        k[::3]: stack_extent(p)[1] for k, p in bars.items() if k[2] == "reference"
+    }
+    net_share = {
+        carrier: max(
+            abs(v) / totals[(carrier, k[3])] for k, v in nets.items() if k[0] == carrier
+        )
+        for carrier in carriers
+    }
+    show_net = {c: net_share[c] >= spec["net_min_share"] for c in carriers}
+    # Range of the baseline (with room for the totals beside the bars) and of
+    # the changes of each carrier, the width of each column in proportion to
+    # the range of its changes, so all changes are on one scale
+    baseline_ranges, ranges = {}, {}
+    for carrier in carriers:
+        top = max(v for k, v in totals.items() if k[0] == carrier)
+        baseline_ranges[carrier] = (0, top * 1.15)
+        extents = [
+            stack_extent(p)
+            for k, p in bars.items()
+            if k[0] == carrier and k[2] != "reference"
+        ]
+        low = min(min(e[0] for e in extents), 0)
+        high = max(max(e[1] for e in extents), 0)
+        span = high - low
+        ranges[carrier] = (low - 0.05 * span, high + 0.05 * span)
+    spans = [ranges[c][1] - ranges[c][0] for c in carriers]
+
+    fig = plt.figure(figsize=(PAGE_WIDTH, 8.4), facecolor=SURFACE, layout="constrained")
+    # Gaps between the carriers and between the panel rows
+    fig.get_layout_engine().set(wspace=0.06, hspace=0.012)
+    # Panels and legend in a subfigure, so a note can go below the legend
+    plots = fig.subfigures(1, 1)
+    plots.set_facecolor(SURFACE)
+    # A heading row of no height over each block; panel heights in proportion
+    # to the y range of a panel, so the bars are as thick in all panels
+    rows = []
+    for title, panels, note in blocks:
+        rows.append(("heading", title, note))
+        rows += [("panel", tech, cases) for tech, cases in panels]
+    grid = plots.add_gridspec(
+        len(rows),
+        len(carriers),
+        height_ratios=[
+            1e-3
+            if kind == "heading"
+            else (1.9 * nb if cases == ["reference"] else change_span)
+            for kind, _, cases in rows
+        ],
+        width_ratios=spans,
+    )
+    firsts = {}
+    last = max(r for r, row in enumerate(rows) if row[0] == "panel")
+    for r, (kind, name, cases) in enumerate(rows):
+        if kind == "heading":
+            block_heading(plots.add_subplot(grid[r, :]), name, cases)
+            continue
+        reference = cases == ["reference"]
+        for c, carrier in enumerate(carriers):
+            ax = plots.add_subplot(grid[r, c])
+            unit = display_unit(df[df.carrier == carrier].unit.iloc[0])
+            for case in cases:
+                bar_horizons = base_horizons if reference else horizons
+                for y, h in zip(ys[case], bar_horizons):
+                    pos = neg = 0.0
+                    for cls, v in bars.get((carrier, name, case, h), []):
+                        if abs(v) < 1e-9:
+                            continue
+                        ax.barh(
+                            y,
+                            v,
+                            left=pos if v > 0 else neg,
+                            height=0.72,
+                            color=colors[cls],
+                            edgecolor=SURFACE,
+                            linewidth=0.5,
+                            zorder=2,
+                        )
+                        pos += max(v, 0)
+                        neg += min(v, 0)
+                    if reference:
+                        # The total supply beside the bar
+                        ax.annotate(
+                            f"{pos:,.0f}",
+                            (pos, y),
+                            textcoords="offset points",
+                            xytext=(2, 0),
+                            ha="left",
+                            va="center",
+                            fontsize=5.5,
+                            color=TEXT_SECONDARY,
+                        )
+                    else:
+                        ax.scatter(
+                            pos + neg,
+                            y,
+                            marker="D",
+                            s=14,
+                            color=TEXT_PRIMARY,
+                            edgecolor=SURFACE,
+                            linewidth=0.7,
+                            zorder=4,
+                        )
+            ax.axvline(0, color=ZERO, linewidth=0.8, zorder=3)
+            style_axis(ax, "x")
+            # From the top down
+            ax.set_ylim(
+                (1.9 * nb - 0.95, -0.95) if reference else (change_span - 0.6, -0.6)
+            )
+            ticks = np.concatenate([ys[case] for case in cases])
+            if c > 0:
+                ax.set_yticks(ticks, [])
+            elif reference:
+                ax.set_yticks(ticks, [str(h) for h in base_horizons])
+                ax.tick_params(axis="y", labelsize=6.5, labelcolor=TEXT_PRIMARY)
+            else:
+                # The case of each bar, the year left of each pair, the name of
+                # the technology left of the years
+                ax.set_yticks(ticks, [labels[case] for case in cases for _ in ys[case]])
+                ax.tick_params(axis="y", labelsize=5, pad=2)
+                centers = np.mean([ys[case] for case in cases], axis=0)
+                for y, h in zip(centers, horizons):
+                    ax.annotate(
+                        str(h),
+                        (0, y),
+                        xycoords=("axes fraction", "data"),
+                        textcoords="offset points",
+                        xytext=(-17, 0),
+                        ha="right",
+                        va="center",
+                        fontsize=6.5,
+                        color=TEXT_PRIMARY,
+                    )
+                ax.set_ylabel(
+                    name,
+                    rotation=0,
+                    ha="right",
+                    va="center",
+                    fontsize=7,
+                    color=TEXT_PRIMARY,
+                    linespacing=1.1,
+                    labelpad=24,
+                )
+            if reference:
+                ax.set_xlim(*baseline_ranges[carrier])
+                ax.xaxis.set_major_locator(MultipleLocator(spec["tick_step"]))
+                ax.xaxis.set_major_formatter(lambda v, _: f"{v:,.0f}")
+                ax.set_title(
+                    f"{carrier} supply [{unit}]",
+                    fontsize=7,
+                    color=TEXT_PRIMARY,
+                    pad=4,
+                )
+                continue
+            # The changes of a carrier on one axis, signed, labelled at the
+            # bottom only
+            if carrier in firsts:
+                ax.sharex(firsts[carrier])
+            else:
+                firsts[carrier] = ax
+                ax.set_xlim(*ranges[carrier])
+                ax.xaxis.set_major_locator(MultipleLocator(spec["tick_step"]))
+                ax.xaxis.set_major_formatter(lambda v, _: signed(v))
+            if r < last:
+                ax.tick_params(axis="x", labelbottom=False)
+            else:
+                # A blank line below, which keeps a gap to the legend
+                ax.set_xlabel(
+                    f"Change of {carrier.lower()} supply [{unit}]\n ",
+                    fontsize=6.5,
+                    color=TEXT_PRIMARY,
+                    labelpad=4,
+                )
+
+    # Other in the legend only where it shows; else a note on what it holds
+    other = df[(df["class"] == OTHER) & (df.value.abs() > 0.05)]
+    other_max = (
+        other.groupby(["carrier", "technology", "case", "planning_horizon"])
+        .value.sum()
+        .abs()
+        .max()
+        if not other.empty
+        else 0.0
+    )
+    hidden = other_max < spec["other_min"]
+    present = set(df.loc[df.value.abs() > 1e-6, "class"])
+    names = [c for c in order if c in present and not (c == OTHER and hidden)]
+    # Notes below the legend: what Other holds and which carriers barely
+    # change their total supply
+    notes = []
+    if not other.empty:
+        # The groups of Other, largest first
+        size = other.assign(a=other.value.abs()).groupby("group").a.sum()
+        named = [g for g in size.sort_values(ascending=False).index if g != OTHER]
+        groups = [g[0].lower() + g[1:] for g in named]
+        if OTHER in set(other.group):
+            groups.append("other small sources")
+        listed = (
+            ", ".join(groups[:-1]) + " and " + groups[-1]
+            if len(groups) > 1
+            else groups[0]
+        )
+        unit = display_unit(other.unit.iloc[0])
+        notes.append(
+            f"Not visible at this scale: {listed}, together at most "
+            f"{other_max:,.0f} {unit} per bar."
+            if hidden
+            else f"Other: {listed}."
+        )
+    for carrier in carriers:
+        if not show_net[carrier]:
+            largest = max(abs(v) for k, v in nets.items() if k[0] == carrier)
+            unit = display_unit(df[df.carrier == carrier].unit.iloc[0])
+            notes.append(
+                f"Net change of total {carrier.lower()} supply below "
+                f"{spec['net_min_share']:.0%} of the baseline in all runs (at most "
+                f"{largest:,.0f} {unit})."
+            )
+    if notes:
+        fig.supxlabel("\n".join(notes), fontsize=6, color=TEXT_SECONDARY)
+    # One legend row per set of carriers a class shows in: those of one carrier
+    # (in the order of the rows of panels), then those of all, with the net
+    # change; classes in stack order within a row
+    shown = df[df.value.abs() > 1e-6].groupby("class").carrier.unique()
+    net = "Net change of total supply"
+    groups = {(c,): c for c in carriers} | {tuple(carriers): "Both"}
+    rows = []
+    for key, heading in groups.items():
+        members = [
+            c for c in names if tuple(sorted(shown[c], key=carriers.index)) == key
+        ]
+        entries = [(Patch(color=colors[c]), c) for c in members]
+        if key == tuple(carriers):
+            # Its label drawn with the marker, so it does not widen a column
+            entries.append((NetChangeHandle(net), ""))
+        if entries:
+            rows.append([(blank_handle(), f"{heading}:")] + entries)
+    placed = {label for row in rows for _, label in row}
+    if missing := [c for c in names if c not in placed]:
+        raise ValueError(f"Classes shown in only some carriers: {missing}.")
+    ncols = max(len(r) for r in rows)
+    rows = [r + [(blank_handle(), "")] * (ncols - len(r)) for r in rows]
+    # Legends fill column by column
+    entries = [row[i] for i in range(ncols) for row in rows]
+    legend = plots.legend(
+        [h for h, _ in entries],
+        [label for _, label in entries],
+        loc="outside lower center",
+        ncols=ncols,
+        frameon=False,
+        labelcolor=TEXT_PRIMARY,
+        fontsize=6.5,
+        handlelength=1.0,
+        handletextpad=0.4,
+        columnspacing=1.1,
+        handler_map={NetChangeHandle: NetChangeHandle},
+    )
+    headings = {f"{h}:" for h in groups.values()}
+    for text in legend.get_texts():
+        if text.get_text() in headings:
+            text.set_fontweight("bold")
+            text.set_color(TEXT_SECONDARY)
+    return fig
+
+
+def block_heading(ax: plt.Axes, title: str, note: str | None = None) -> None:
+    """
+    Writes the heading of a block of panels, and a note below it, centred on
+    an axes of no height across the panels, which keeps room for them in the
+    layout with an invisible text of as many lines (in the size of the
+    heading, about 1.4 lines of the note each).
+    """
+    ax.axis("off")
+    lines = title.count("\n") + 1
+    if note:
+        lines += 0.7 * (note.count("\n") + 1)
+    reserve = "\n".join(["X"] * (int(lines + 0.99) + 1))
+    ax.text(0.5, 0.5, reserve, alpha=0, fontsize=8.5, va="center")
+    text = dict(
+        xycoords="axes fraction",
+        textcoords="offset points",
+        ha="center",
+        annotation_clip=False,
+    )
+    if not note:
+        ax.annotate(
+            title,
+            (0.5, 0.5),
+            xytext=(0, 0),
+            va="center",
+            fontsize=8.5,
+            color=TEXT_PRIMARY,
+            fontweight="bold",
+            linespacing=1.15,
+            **text,
+        ).set_in_layout(False)
+        return
+    # The heading and the note, together centred on the axes
+    height = 8.5 * 1.2 * (title.count("\n") + 1) + 6 * 1.2 * (note.count("\n") + 1)
+    top = height / 2
+    ax.annotate(
+        title,
+        (0.5, 0.5),
+        xytext=(0, top),
+        va="top",
+        fontsize=8.5,
+        color=TEXT_PRIMARY,
+        fontweight="bold",
+        linespacing=1.15,
+        **text,
+    ).set_in_layout(False)
+    ax.annotate(
+        note,
+        (0.5, 0.5),
+        xytext=(0, top - 8.5 * 1.2 * (title.count("\n") + 1) - 3),
+        va="top",
+        fontsize=6,
+        color=TEXT_SECONDARY,
+        linespacing=1.2,
+        **text,
+    ).set_in_layout(False)
+
+
+def combined_note(df: pd.DataFrame, spec: dict) -> str:
+    """
+    Returns the note on the combined technologies: per carrier, the share of
+    each group of note_class in its supply, from the lowest to the highest in
+    the bars of the combined runs; the groups that supply in a single
+    technology run but not in the combined ones; then note_text.
+    """
+    cfg = spec["combined_note"]
+    names = cfg.get("names", {})
+
+    def name(group: str) -> str:
+        return names.get(group, group[0].lower() + group[1:])
+
+    def listing(items: list[str]) -> str:
+        return (
+            items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and " + items[-1]
+        )
+
+    keys = ["carrier", "group", "case", "planning_horizon"]
+    cls = df[df["class"] == cfg["class"]]
+    together = cls[cls.technology.isin(spec["combined"])]
+    together = together.groupby(keys).value.sum().reset_index()
+    total = together.groupby(["carrier", "case", "planning_horizon"]).value
+    together["share"] = 100 * together.value / total.transform("sum")
+    lines = []
+    for carrier in spec["carriers"]:
+        d = together[together.carrier == carrier]
+        share = d.groupby("group").share.agg(["min", "max"]).round()
+        share = share[share["max"] >= 1].sort_values("max", ascending=False)
+        items = [
+            f"{name(g)} {lo:.0f}%" if lo == hi else f"{name(g)} {lo:.0f}–{hi:.0f}%"
+            for g, (lo, hi) in share.iterrows()
+        ]
+        lines.append(f"{carrier}: {', '.join(items)}")
+    # Groups that supply in a single technology run, but not together
+    single = cls[~cls.technology.isin(spec["combined"]) & (cls.value.abs() > 1)]
+    supplying = together.groupby("group").value.sum().abs() > 1
+    nones = [g for g in single.group.unique() if not supplying.get(g, False)]
+    last = [cfg.get("text", "")]
+    if nones:
+        none = listing([name(g) for g in nones])
+        last.insert(0, f"{none[0].upper() + none[1:]} supply none;")
+    return "\n".join([cfg["lead"]] + lines + [" ".join(last).strip()])
+
+
+class NetChangeHandle:
+    """
+    Legend handle of the net change: a diamond with its label drawn beside it
+    in the handle box, so the label does not set the width of its column.
+    """
+
+    def __init__(self, label: str):
+        self.label = label
+
+    @staticmethod
+    def legend_artist(legend, orig_handle, fontsize, handlebox):
+        x0, y0 = -handlebox.xdescent, -handlebox.ydescent
+        width, height = handlebox.width, handlebox.height
+        marker = plt.Line2D(
+            [x0 + width / 2],
+            [y0 + height / 2],
+            marker="D",
+            linestyle="",
+            color=TEXT_PRIMARY,
+            markersize=4,
+        )
+        text = plt.Text(
+            x0 + width + legend.handletextpad * fontsize,
+            y0 + height / 2,
+            orig_handle.label,
+            va="center",
+            ha="left",
+            fontsize=fontsize,
+            color=TEXT_PRIMARY,
+        )
+        handlebox.add_artist(marker)
+        handlebox.add_artist(text)
+        return marker
+
+
+def blank_handle() -> Patch:
+    """Returns an invisible legend handle, for headings and empty cells."""
+    return Patch(facecolor="none", edgecolor="none")
+
+
 # --- main ---------------------------------------------------------------------
 
 
@@ -663,6 +1223,12 @@ def main(argv: list[str] | None = None) -> None:
         run_set, run = resolve(spec["display_reference"], "")
         fig = plot_sensitivity(df, spec, metrics[run_set].loc[run])
         save(fig, out, name, df.round({"change": 3, "relative": 3}))
+
+    mix = config.get("supply_mix")
+    if mix:
+        balances = pd.read_csv(sets[mix["set"]] / "energy_balances_summary.csv")
+        df = supply_mix(balances, mix)
+        save(plot_supply_mix(df, mix), out, mix["file"], df.round({"value": 3}))
 
 
 if __name__ == "__main__":
