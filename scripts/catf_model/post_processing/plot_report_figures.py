@@ -1,0 +1,669 @@
+# SPDX-FileCopyrightText: clean-firm-techs-eu authors
+#
+# SPDX-License-Identifier: MIT
+r"""
+Plots the figures of the final report, which compare runs of several scenario sets.
+
+The figures are set in ``config/catf_model/report_figures.yaml`` and made from
+the comparison CSVs of each scenario set (``system_costs.csv`` and
+``statistics_summary.csv`` of ``export_statistics_summary`` and
+``energy_balances_summary.csv`` of ``plot_energy_balances``), so the sets can
+come from different prefixes or machines. As the runs of a figure span several
+sets, the script runs outside of Snakemake::
+
+    python scripts/catf_model/post_processing/plot_report_figures.py \\
+        --set established=results/catf/comparison_plots/sensitivity \\
+        --set advanced=results/catf/comparison_plots/advanced \\
+        --set lower-co2-price=<folder> --out results/catf/report_figures
+
+Each figure is a tornado chart of the change of metrics from the baseline:
+a bar for the low and the high run of each row, with one block of panels per
+metric and one panel per planning horizon. It is saved as PNG and PDF, with the
+plotted values as CSV. Metrics are total system cost (Capex + Opex + CO2 cap
+penalty), cost per unit of final energy, net CO2 emissions (the sum of the CO2
+balance of the energy balance summary) and emissions above the CO2 target (the
+CO2 cap penalty divided by the CO2 price ceiling of the set).
+"""
+
+import argparse
+import logging
+from pathlib import Path
+
+import matplotlib.pyplot as plt
+import matplotlib.transforms as mtransforms
+import numpy as np
+import pandas as pd
+import yaml
+from matplotlib.offsetbox import AnnotationBbox, HPacker, TextArea
+from matplotlib.ticker import MaxNLocator
+
+logger = logging.getLogger(__name__)
+
+# Full page width of the report (A4 with 2.5 cm margins), in inches
+PAGE_WIDTH = 6.3
+
+SURFACE = "#ffffff"
+TEXT_PRIMARY = "#191919"
+TEXT_SECONDARY = "#5c5c5c"
+GRID = "#e6e6e6"
+AXIS = "#b3b3b3"
+ZERO = "#4d4d4d"
+
+LOW_COLOR = "#1f6f9f"
+# Text of changes too small to label, which should recede
+SMALL_TEXT = "#a6a6a6"
+HIGH_COLOR = "#c0602b"
+
+MINUS = "−"
+
+plt.rcParams.update(
+    {
+        "font.family": "sans-serif",
+        "font.size": 7.5,
+        "axes.titlesize": 8,
+        "axes.labelsize": 7.5,
+        "xtick.labelsize": 7,
+        "ytick.labelsize": 7.5,
+        "legend.fontsize": 7.5,
+        "pdf.fonttype": 42,
+        "svg.fonttype": "none",
+    }
+)
+
+
+def signed(value: float, digits: int = 0) -> str:
+    """Formats a change with sign and a true minus, without "-0"."""
+    value = round(value, digits)
+    if not value:
+        return "0"
+    text = f"{abs(value):,.{digits}f}"
+    return f"+{text}" if value > 0 else f"{MINUS}{text}"
+
+
+def style_axis(ax: plt.Axes, grid_axis: str) -> None:
+    """Applies the recessive axis style: hairline grid, no frame but the base."""
+    ax.set_facecolor(SURFACE)
+    ax.grid(axis=grid_axis, color=GRID, linewidth=0.6, zorder=0)
+    ax.tick_params(colors=TEXT_SECONDARY, length=0, pad=3)
+    for side in ["top", "right", "left", "bottom"]:
+        ax.spines[side].set_visible(False)
+
+
+def save(fig: plt.Figure, out: Path, name: str, table: pd.DataFrame) -> None:
+    """Writes the figure as PNG and PDF and its values as CSV."""
+    for ext in ["png", "pdf"]:
+        fig.savefig(out / f"{name}.{ext}", dpi=300, facecolor=SURFACE)
+    plt.close(fig)
+    table.to_csv(out / f"{name}.csv", index=False)
+    logger.info(f"Plotted {out / name}.png/.pdf with values in {name}.csv.")
+
+
+# --- data ---------------------------------------------------------------------
+
+
+def load_metrics(folder: Path, co2_price: float = 1000) -> pd.DataFrame:
+    """
+    Returns total system cost (bn EUR/a), cost per unit of final energy
+    demand (EUR/MWh), net CO2 emissions and emissions above the CO2 target
+    (MtCO2/a) per run and planning horizon of a scenario set, whose CO2 load
+    sink takes emissions above the cap at co2_price (EUR/tCO2).
+    """
+    costs = pd.read_csv(folder / "system_costs.csv")
+    costs = costs.set_index(["scenario", "planning_horizon"])
+    balances = pd.read_csv(folder / "energy_balances_summary.csv")
+    co2 = balances[balances.carrier == "CO2"]
+    if not all(str(u).startswith("Mt") for u in set(co2.unit)):
+        raise ValueError(
+            f"Unexpected unit of the CO2 balance in {folder}: {set(co2.unit)}"
+        )
+    statistics = pd.read_csv(folder / "statistics_summary.csv")
+    demand = statistics[statistics.statistic == "demand"]
+    if set(demand.unit) != {"TWh"}:
+        raise ValueError(
+            f"Unexpected unit of the demand in {folder}: {set(demand.unit)}"
+        )
+    demand = demand.groupby(["scenario", "planning_horizon"]).value.sum()
+    total = costs[["Capex", "Opex", "CO2 cap penalty"]].sum(axis=1)
+    return pd.DataFrame(
+        {
+            "total_costs": total,
+            # bn EUR / TWh = EUR/kWh, times 1000 for EUR/MWh
+            "cost_per_energy": total / demand.reindex(total.index) * 1e3,
+            "co2_emissions": co2.groupby(["scenario", "planning_horizon"]).value.sum(),
+            # bn EUR / (EUR/t) = 1e9 t, times 1000 for Mt
+            "co2_target_miss": costs["CO2 cap penalty"] * 1e3 / co2_price,
+        }
+    )
+
+
+def case_names(row: list | dict) -> list[str] | None:
+    """Returns the case names of a row given as {name: run[, name: run]}, else None."""
+    if isinstance(row, dict) and not set(row) <= {"low", "high"}:
+        return list(row)
+    return None
+
+
+def parse_row(row: list | dict) -> dict[str, str]:
+    """
+    Returns the {case: run} of a row given as [low, high], {low: , high: } or
+    {name: run[, name: run]}; named cases are drawn as low (first) and high.
+    """
+    if isinstance(row, list):
+        if len(row) != 2:
+            raise ValueError(f"A row as list must be [low run, high run], got {row}.")
+        return dict(zip(["low", "high"], row))
+    if case_names(row):
+        if len(row) > 2:
+            raise ValueError(
+                f"A row with case names takes one or two cases, got {row}."
+            )
+        return dict(zip(["low", "high"], row.values()))
+    if not row:
+        raise ValueError("A row as mapping takes the keys low and/or high.")
+    return dict(row)
+
+
+def resolve(run: str, default_set: str) -> tuple[str, str]:
+    """Returns (set, run) of a run written as run or set:run."""
+    return tuple(run.split(":", 1)) if ":" in run else (default_set, run)
+
+
+def sensitivity_changes(spec: dict, metrics: dict[str, pd.DataFrame]) -> pd.DataFrame:
+    """Returns the change of each row's runs from its reference run (long format)."""
+    horizons = [int(h) for h in spec["horizons"]]
+    rows = []
+    for section, s in spec["sections"].items():
+        ref = metrics[s["set"]].loc[s["reference"]].loc[horizons]
+        for label, row in s["rows"].items():
+            for case, run in parse_row(row).items():
+                run_set, run_name = resolve(run, s["set"])
+                values = metrics[run_set]
+                if run_name not in values.index.unique("scenario"):
+                    raise ValueError(
+                        f"Run {run_name} not in the scenario set {run_set}."
+                    )
+                change = values.loc[run_name].loc[horizons] - ref
+                for metric in change:
+                    rows.append(
+                        pd.DataFrame(
+                            {
+                                "section": section,
+                                "sensitivity": label,
+                                "case": case,
+                                "run": f"{run_set}:{run_name}",
+                                "metric": metric,
+                                "planning_horizon": horizons,
+                                "change": change[metric].values,
+                                "relative": (change[metric] / ref[metric] * 100).values,
+                            }
+                        )
+                    )
+    return pd.concat(rows, ignore_index=True)
+
+
+def row_order(
+    df: pd.DataFrame, sections: list[str], metric: str, column: str = "change"
+) -> list[tuple[str, str]]:
+    """
+    Returns the (section, row) pairs, sorted within a section by the largest
+    change of a row (low or high run) in a metric, averaged over the horizons.
+    """
+    cost = df[df.metric == metric]
+    size = (
+        cost.assign(size=cost[column].abs())
+        .groupby(["section", "sensitivity", "planning_horizon"])["size"]
+        .max()
+        .groupby(["section", "sensitivity"])
+        .mean()
+    )
+    return [
+        (section, label)
+        for section in sections
+        for label in size.loc[section].sort_values(ascending=False).index
+    ]
+
+
+# --- sensitivity figure -------------------------------------------------------
+
+# Decimals of the reference values of a metric (default 0)
+LEVEL_DIGITS = {"cost_per_energy": 1}
+
+
+def level(value: float, metric: str) -> str:
+    """Formats a reference value of a metric."""
+    return f"{value:,.{LEVEL_DIGITS.get(metric, 0)}f}"
+
+
+UNITS = {
+    "total_costs": "bn EUR/a",
+    "cost_per_energy": "EUR/MWh",
+    "co2_emissions": "MtCO2/a",
+    "co2_target_miss": "MtCO2/a",
+}
+
+
+def y_positions(
+    order: list[tuple[str, str]], named: set, head_lines: dict[str, int]
+) -> tuple[dict, dict]:
+    """
+    Returns the y of each row and of the top of each section heading, top to
+    bottom, with room for the lines of a heading (head_lines) and below the
+    rows in named for their case names.
+    """
+    y, rows, heads = 0.0, {}, {}
+    for i, (section, label) in enumerate(order):
+        if i == 0 or section != order[i - 1][0]:
+            y -= 0.3 if i == 0 else 0.7
+            heads[section] = y
+            y -= 0.55 * head_lines[section] + 0.45
+        rows[(section, label)] = y
+        y -= 1.4 if (section, label) in named else 1
+    return rows, heads
+
+
+def case_key(cases: list[str], fontsize: float) -> HPacker:
+    """
+    Returns the values of the low and, if any, high case, each after a square
+    in the colour of its bars.
+    """
+    items = []
+    for color, case in zip([LOW_COLOR, HIGH_COLOR], cases):
+        if items:
+            items.append(TextArea("   ", textprops=dict(fontsize=fontsize)))
+        items += [
+            TextArea("\u25a0", textprops=dict(fontsize=fontsize, color=color)),
+            TextArea(
+                f" {case}", textprops=dict(fontsize=fontsize, color=TEXT_SECONDARY)
+            ),
+        ]
+    return HPacker(children=items, pad=0, sep=0, align="baseline")
+
+
+def line_label(ax: plt.Axes, x: float, y_top: float, name: str, value: str) -> None:
+    """
+    Writes the name of the vertical line at x upwards on its left and its value
+    on its right in a smaller font, both from the top down.
+    """
+    for text, side, size in ((name, -1, 6), (value, 1, 4.5)):
+        ax.annotate(
+            text,
+            (x, y_top),
+            textcoords="offset points",
+            xytext=(0.8 * side if side < 0 else 1.8, -2),
+            rotation=90,
+            ha="left" if side > 0 else "right",
+            va="top",
+            fontsize=size,
+            color=TEXT_SECONDARY,
+            zorder=5,
+        ).set_in_layout(False)
+
+
+def place_key(ax: plt.Axes, key: HPacker, xy, xycoords, offset, alignment) -> None:
+    """Adds a case key at xy, offset in points, outside of the layout."""
+    box = AnnotationBbox(
+        key,
+        xy,
+        xycoords=xycoords,
+        xybox=offset,
+        boxcoords="offset points",
+        box_alignment=alignment,
+        frameon=False,
+        pad=0,
+        annotation_clip=False,
+        zorder=6,
+    )
+    box.set_in_layout(False)
+    ax.add_artist(box)
+
+
+def target_text(spec: dict, reference: pd.Series, horizon: int) -> str:
+    """
+    Returns the target of a horizon from the option targets, with {cap} as the
+    CO2 cap (MtCO2/a): the net emissions of the reference run less those above
+    the cap, so the reference must miss the target.
+    """
+    text = str(spec.get("targets", {}).get(horizon, "0"))
+    if "{cap}" not in text:
+        return text
+    if reference["co2_target_miss"] <= 0:
+        raise ValueError(
+            f"The CO2 cap of {horizon} cannot be derived from a run that meets it."
+        )
+    cap = reference["co2_emissions"] - reference["co2_target_miss"]
+    return text.format(cap=f"{cap:,.0f}")
+
+
+def metric_blocks(spec: dict) -> list[dict]:
+    """
+    Returns the blocks of panels of a figure, one per entry of metrics, with
+    relative (default false) and horizons (default those of the figure) set.
+    """
+    blocks = []
+    for entry in spec["metrics"]:
+        block = dict(entry)
+        block.setdefault("relative", False)
+        block["horizons"] = [int(h) for h in block.get("horizons", spec["horizons"])]
+        blocks.append(block)
+    return blocks
+
+
+def plot_sensitivity(df: pd.DataFrame, spec: dict, display: pd.DataFrame) -> plt.Figure:
+    """
+    Draws a tornado chart: one block of panels per metric, side by side, with
+    one panel per planning horizon and a bar per case of each row from the
+    baseline (display, the reference run shown). Rows are sorted within a
+    section by their change in the metric of the first block and labelled
+    once, left of the first block.
+    """
+    sections = list(spec["sections"])
+    blocks = metric_blocks(spec)
+    first = blocks[0]
+    order = row_order(
+        df, sections, first["metric"], "relative" if first["relative"] else "change"
+    )
+    names = {
+        (section, label): case_names(row)
+        for section, sec in spec["sections"].items()
+        for label, row in sec["rows"].items()
+        if case_names(row)
+    }
+    # Lines of each heading: its title and the case values shared by its rows
+    head_lines = {
+        section: section.count("\n") + 1 + ("cases" in sec)
+        for section, sec in spec["sections"].items()
+    }
+    ys, heads = y_positions(order, set(names), head_lines)
+    y_min = min(ys.values()) - 0.6
+    y_max = max(max(heads.values()) + 0.3, max(ys.values()) + 0.6)
+    # Room above the first rows for the labels along the lines
+    y_max += 1.1
+    # Size of the values at the bars
+    value_size = 6
+
+    height = 0.85 + 0.24 * (y_max - y_min) + 0.55 + 0.3
+    fig = plt.figure(
+        figsize=(PAGE_WIDTH, height), facecolor=SURFACE, layout="constrained"
+    )
+    subfig = fig.subfigures(1, 1)
+    subfig.set_facecolor(SURFACE)
+    # Panels of each block, with a narrow empty column between blocks
+    ratios, slots = [], []
+    for i, block in enumerate(blocks):
+        if i:
+            ratios.append(0.15)
+            slots.append(None)
+        for horizon in block["horizons"]:
+            ratios.append(1)
+            slots.append((block, horizon))
+    axes = subfig.subplots(
+        1, len(ratios), sharey=True, gridspec_kw={"width_ratios": ratios}
+    )
+    axes = np.atleast_1d(axes)
+
+    for block in blocks:
+        column = "relative" if block["relative"] else "change"
+        data = df[df.metric == block["metric"]].assign(change=lambda t: t[column])
+        target = -data.planning_horizon.map(display[block["metric"]])
+        if block.get("target_line"):
+            # Emissions cannot fall further than to the target
+            data = data.assign(change=data.change.clip(lower=target))
+        block["data"] = data
+        # Range of the values with room for the labels on either side, which
+        # take about a quarter of a narrow panel each
+        low = min(data.change.min(), 0)
+        high = max(data.change.max(), 0)
+        if block.get("target_line"):
+            low = min(low, target.min())
+        pad = 0.55 * max(high - low, 1e-9)
+        block["xlim"] = (low - pad, high + pad)
+        block["digits"] = 1 if block["relative"] or data.change.abs().max() < 20 else 0
+
+    # One line per note, below the panels
+    subfig.supxlabel("\n".join(spec["notes"]), fontsize=5.5, color=TEXT_SECONDARY)
+    # Blank lines that keep room for the block titles above the panels, which
+    # are not in the layout as they overhang their panels
+    subfig.suptitle(
+        "\n\n",
+        x=0.0,
+        ha="left",
+        fontsize=8.5,
+        color=TEXT_PRIMARY,
+        fontweight="bold",
+    )
+
+    for ax, slot in zip(axes, slots):
+        if slot is None:
+            ax.axis("off")
+            continue
+        block, horizon = slot
+        metric, data, digits = block["metric"], block["data"], block["digits"]
+        suffix = "%" if block["relative"] else ""
+        label_min = block.get("label_min", 0)
+        baseline = display.loc[horizon, metric]
+        if horizon == block["horizons"][0]:
+            # Centred above the years of the panels of the block
+            panels = [a for a, s in zip(axes, slots) if s and s[0] is block]
+            ax.annotate(
+                block["title"],
+                (0.5, 1),
+                xycoords=lambda renderer, panels=panels: mtransforms.Bbox.union(
+                    [a.get_window_extent(renderer) for a in panels]
+                ),
+                xytext=(0, 30),
+                textcoords="offset points",
+                ha="center",
+                va="bottom",
+                fontsize=8.5,
+                color=TEXT_PRIMARY,
+                fontweight="bold",
+                annotation_clip=False,
+            ).set_in_layout(False)
+        d = data[data.planning_horizon == horizon]
+        for (section, label), y in ys.items():
+            r = d[(d.section == section) & (d.sensitivity == label)].set_index("case")
+            values = r.change.to_dict()
+            # A bar per case from the baseline, the lower value above the
+            # higher one, with the values of the large changes only
+            two = len(values) == 2
+            for case, value in values.items():
+                at = y + (0.2 if case == "low" else -0.2) * two
+                color = LOW_COLOR if case == "low" else HIGH_COLOR
+                ax.barh(at, value, height=0.34, color=color, linewidth=0, zorder=3)
+                # A tick at the end of the bar, so that a case with almost no
+                # change still shows, at zero
+                ax.plot(
+                    [value, value],
+                    [at - 0.17, at + 0.17],
+                    color=color,
+                    linewidth=1.4,
+                    solid_capstyle="butt",
+                    zorder=4,
+                )
+                if abs(value) >= label_min:
+                    ax.annotate(
+                        signed(value, digits),
+                        (value, at),
+                        textcoords="offset points",
+                        xytext=(3 if value >= 0 else -3, 0),
+                        ha="left" if value >= 0 else "right",
+                        va="center",
+                        fontsize=value_size,
+                        color=TEXT_SECONDARY,
+                        # Lines of the panel pass behind the value
+                        bbox=dict(facecolor=SURFACE, edgecolor="none", pad=0.3),
+                        zorder=5,
+                    ).set_in_layout(False)
+            # Rows whose changes are all below label_min say so
+            if "small_text" in block and all(
+                abs(v) < label_min for v in values.values()
+            ):
+                ax.annotate(
+                    block["small_text"],
+                    (max(max(values.values()), 0), y),
+                    textcoords="offset points",
+                    xytext=(5, 0),
+                    ha="left",
+                    va="center",
+                    fontsize=0.85 * value_size,
+                    color=SMALL_TEXT,
+                    bbox=dict(facecolor=SURFACE, edgecolor="none", pad=0.3),
+                    zorder=5,
+                ).set_in_layout(False)
+
+        # The baseline, over the grid line at zero and below the bars
+        ax.axvline(0, color=ZERO, linewidth=0.8, zorder=1.9)
+        if block.get("target_line"):
+            # Where emissions above the target are gone
+            target = -baseline
+            ax.axvline(
+                target, color=ZERO, linewidth=0.8, linestyle=(0, (3, 2)), zorder=1.9
+            )
+            target_name = target_text(spec, display.loc[horizon], horizon)
+            line_label(ax, target, y_max, "Target met", target_name)
+        line_label(
+            ax,
+            0,
+            y_max,
+            "Baseline",
+            f"+{level(baseline, metric)} Mt"
+            if block.get("target_line")
+            else f"{level(baseline, metric)} {UNITS[metric]}",
+        )
+        ax.set_xlim(*block["xlim"])
+        ax.xaxis.set_major_locator(MaxNLocator(nbins=3, steps=[1, 2, 2.5, 5, 10]))
+        ax.xaxis.set_major_formatter(lambda v, _, suffix=suffix: signed(v, 0) + suffix)
+        ax.set_ylim(y_min, y_max)
+        style_axis(ax, "x")
+        ax.spines["bottom"].set_visible(True)
+        ax.spines["bottom"].set_color(AXIS)
+        ax.spines["bottom"].set_linewidth(0.6)
+        # Over the baseline line, which the labels along it name
+        ax.annotate(
+            str(horizon),
+            (0, 1),
+            xycoords=("data", "axes fraction"),
+            xytext=(0, 14),
+            textcoords="offset points",
+            ha="center",
+            va="bottom",
+            fontsize=8,
+            color=TEXT_PRIMARY,
+        )
+
+    axes[0].set_yticks(
+        list(ys.values()),
+        [label for _, label in ys],
+        color=TEXT_PRIMARY,
+        fontsize=7.5,
+    )
+    # Case names below the label of rows that are not a lower and higher value,
+    # with the colour of their bars
+    for key, cases in names.items():
+        place_key(
+            axes[0],
+            case_key(cases, 6),
+            (0, ys[key]),
+            ("axes fraction", "data"),
+            (-3, -7),
+            (1, 1),
+        )
+    # At the left of the figure, as far in as the layout keeps its contents
+    trans = mtransforms.offset_copy(
+        mtransforms.blended_transform_factory(subfig.transSubfigure, axes[0].transData),
+        fig=fig,
+        x=fig.get_layout_engine().get()["w_pad"],
+        units="inches",
+    )
+    for section, y in heads.items():
+        # Over the empty heading rows of the panels, not in the layout, so a
+        # long heading does not narrow the first panel
+        axes[0].text(
+            0.0,
+            y,
+            section,
+            transform=trans,
+            ha="left",
+            va="top",
+            fontsize=7.5,
+            fontweight="bold",
+            color=TEXT_SECONDARY,
+            linespacing=1.15,
+            zorder=6,
+        ).set_in_layout(False)
+        if "cases" in spec["sections"][section]:
+            place_key(
+                axes[0],
+                case_key(spec["sections"][section]["cases"], 6.5),
+                (0.0, y),
+                trans,
+                (0, -9.5 * (section.count("\n") + 1) - 1),
+                (0, 1),
+            )
+    return fig
+
+
+# --- main ---------------------------------------------------------------------
+
+
+def parse_sets(config_sets: dict[str, str], overrides: list[str]) -> dict[str, Path]:
+    """Returns the folder of each scenario set, from the config and --set name=path."""
+    sets = {name: Path(path) for name, path in config_sets.items()}
+    for item in overrides:
+        name, _, path = item.partition("=")
+        if not path:
+            raise ValueError(f"--set takes name=path, got {item}.")
+        sets[name] = Path(path)
+    return sets
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[1])
+    parser.add_argument("--config", default="config/catf_model/report_figures.yaml")
+    parser.add_argument(
+        "--set",
+        action="append",
+        default=[],
+        metavar="NAME=PATH",
+        help="Folder with the comparison CSVs of a scenario set.",
+    )
+    parser.add_argument("--out", default="results/catf/report_figures")
+    args = parser.parse_args(argv)
+    logging.basicConfig(level=logging.WARNING, format="%(levelname)s: %(message)s")
+    logger.setLevel(logging.INFO)
+
+    config = yaml.safe_load(Path(args.config).read_text())
+    sets = parse_sets(config["sets"], args.set)
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+
+    used = {
+        resolve(run, s["set"])[0]
+        for spec in config["sensitivity"].values()
+        for s in spec["sections"].values()
+        for row in s["rows"].values()
+        for run in parse_row(row).values()
+    } | {
+        s["set"]
+        for spec in config["sensitivity"].values()
+        for s in spec["sections"].values()
+    }
+    used |= {
+        resolve(spec["display_reference"], "")[0]
+        for spec in config["sensitivity"].values()
+    }
+    co2_prices = config.get("co2_price_ceiling", {})
+    metrics = {
+        name: load_metrics(sets[name], co2_prices.get(name, 1000))
+        for name in sorted(used)
+    }
+
+    for name, spec in config["sensitivity"].items():
+        df = sensitivity_changes(spec, metrics)
+        run_set, run = resolve(spec["display_reference"], "")
+        fig = plot_sensitivity(df, spec, metrics[run_set].loc[run])
+        save(fig, out, name, df.round({"change": 3, "relative": 3}))
+
+
+if __name__ == "__main__":
+    main()
