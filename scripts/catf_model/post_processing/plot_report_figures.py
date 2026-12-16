@@ -31,6 +31,11 @@ CSV:
   cost, right, with the changes of all carriers on one scale. Supply is the
   positive balance of a group; groups are merged into a few classes so the
   colours stay apart.
+- land use: the land for onshore wind and ground-mounted solar in the same
+  runs, from the capacities of each run
+  (``statistics-<run>/statistics/optimal_capacities_<horizon>.csv`` of the set,
+  from ``export_statistics``) over land densities per carrier, one column per
+  measure of land (total project area and direct footprint).
 """
 
 import argparse
@@ -864,40 +869,10 @@ def plot_supply_mix(df: pd.DataFrame, spec: dict) -> plt.Figure:
             ax.set_ylim(
                 (1.9 * nb - 0.95, -0.95) if reference else (change_span - 0.6, -0.6)
             )
-            ticks = np.concatenate([ys[case] for case in cases])
             if c > 0:
-                ax.set_yticks(ticks, [])
-            elif reference:
-                ax.set_yticks(ticks, [str(h) for h in base_horizons])
-                ax.tick_params(axis="y", labelsize=6.5, labelcolor=TEXT_PRIMARY)
+                ax.set_yticks(np.concatenate([ys[case] for case in cases]), [])
             else:
-                # The case of each bar, the year left of each pair, the name of
-                # the technology left of the years
-                ax.set_yticks(ticks, [labels[case] for case in cases for _ in ys[case]])
-                ax.tick_params(axis="y", labelsize=5, pad=2)
-                centers = np.mean([ys[case] for case in cases], axis=0)
-                for y, h in zip(centers, horizons):
-                    ax.annotate(
-                        str(h),
-                        (0, y),
-                        xycoords=("axes fraction", "data"),
-                        textcoords="offset points",
-                        xytext=(-17, 0),
-                        ha="right",
-                        va="center",
-                        fontsize=6.5,
-                        color=TEXT_PRIMARY,
-                    )
-                ax.set_ylabel(
-                    name,
-                    rotation=0,
-                    ha="right",
-                    va="center",
-                    fontsize=7,
-                    color=TEXT_PRIMARY,
-                    linespacing=1.1,
-                    labelpad=24,
-                )
+                label_rows(ax, name, cases, ys, horizons, base_horizons, labels)
             if reference:
                 ax.set_xlim(*baseline_ranges[carrier])
                 ax.xaxis.set_major_locator(MultipleLocator(spec["tick_step"]))
@@ -1018,6 +993,52 @@ def plot_supply_mix(df: pd.DataFrame, spec: dict) -> plt.Figure:
             text.set_fontweight("bold")
             text.set_color(TEXT_SECONDARY)
     return fig
+
+
+def label_rows(
+    ax: plt.Axes,
+    name: str,
+    cases: list[str],
+    ys: dict[str, np.ndarray],
+    horizons: list[int],
+    base_horizons: list[int],
+    labels: dict[str, str],
+) -> None:
+    """
+    Labels the bars of a panel of the first column: the year of each bar of the
+    reference run; else the case of each bar, the year left of each pair and
+    the name of the technology left of the years.
+    """
+    ticks = np.concatenate([ys[case] for case in cases])
+    if cases == ["reference"]:
+        ax.set_yticks(ticks, [str(h) for h in base_horizons])
+        ax.tick_params(axis="y", labelsize=6.5, labelcolor=TEXT_PRIMARY)
+        return
+    ax.set_yticks(ticks, [labels[case] for case in cases for _ in ys[case]])
+    ax.tick_params(axis="y", labelsize=5, pad=2)
+    centers = np.mean([ys[case] for case in cases], axis=0)
+    for y, h in zip(centers, horizons):
+        ax.annotate(
+            str(h),
+            (0, y),
+            xycoords=("axes fraction", "data"),
+            textcoords="offset points",
+            xytext=(-17, 0),
+            ha="right",
+            va="center",
+            fontsize=6.5,
+            color=TEXT_PRIMARY,
+        )
+    ax.set_ylabel(
+        name,
+        rotation=0,
+        ha="right",
+        va="center",
+        fontsize=7,
+        color=TEXT_PRIMARY,
+        linespacing=1.1,
+        labelpad=24,
+    )
 
 
 def block_heading(ax: plt.Axes, title: str, note: str | None = None) -> None:
@@ -1163,6 +1184,378 @@ def blank_handle() -> Patch:
     return Patch(facecolor="none", edgecolor="none")
 
 
+# --- land use figure ----------------------------------------------------------
+
+
+def bar_runs(spec: dict) -> list[tuple[str, str, str]]:
+    """
+    Returns the (technology, case, run) of each bar: the reference run (case
+    reference), then the lower- and higher-cost run (case low or high) of each
+    technology and of the combined technologies.
+    """
+    techs = spec["technologies"] | spec.get("combined", {})
+    return [("Baseline", "reference", spec["reference"])] + [
+        (tech, case, run)
+        for tech, runs in techs.items()
+        for case, run in parse_row(runs).items()
+    ]
+
+
+def capacities(folder: Path, spec: dict) -> pd.DataFrame:
+    """
+    Returns the electricity capacity (MW) of each carrier in the runs of the
+    bars, from statistics-<run>/statistics/optimal_capacities_<horizon>.csv of
+    the set.
+    """
+    horizons = [int(h) for h in spec["horizons"]]
+    base_horizons = [int(h) for h in spec.get("baseline_horizons", horizons)]
+    rows = []
+    for tech, case, run in bar_runs(spec):
+        for h in base_horizons if case == "reference" else horizons:
+            fn = folder / f"statistics-{run}" / "statistics"
+            fn = fn / f"optimal_capacities_{h}.csv"
+            if not fn.exists():
+                raise FileNotFoundError(f"No capacities of {run} in {h}: {fn}")
+            d = pd.read_csv(fn)
+            d = d[d.panel == "Electricity"].groupby("carrier").value.sum()
+            rows += [
+                {
+                    "technology": tech,
+                    "case": case,
+                    "run": run,
+                    "planning_horizon": h,
+                    "carrier": carrier,
+                    "value": v,
+                }
+                for carrier, v in d.items()
+            ]
+    return pd.DataFrame(rows)
+
+
+def land_use(cap: pd.DataFrame, spec: dict) -> pd.DataFrame:
+    """
+    Returns the land (thousand km2) of each class per measure: the capacity of
+    each carrier of the class over its density (MW/km2) in the measure.
+    """
+    carrier_class = {c: k for k, v in spec["classes"].items() for c in v["carriers"]}
+    d = cap[cap.carrier.isin(carrier_class)]
+    parts = []
+    for measure in spec["measures"]:
+        density = measure["densities"]
+        if missing := set(carrier_class) - set(density):
+            raise ValueError(f"No density of {sorted(missing)} in {measure['title']}.")
+        parts.append(
+            d.assign(
+                measure=measure["title"],
+                value=d.value / d.carrier.map(density) / 1e3,
+                **{"class": d.carrier.map(carrier_class)},
+            )
+        )
+    keys = ["measure", "technology", "case", "run", "planning_horizon", "class"]
+    return pd.concat(parts).groupby(keys, sort=False).value.sum().reset_index()
+
+
+def rooftop_share(cap: pd.DataFrame, spec: dict) -> str:
+    """Returns the range of the share of rooftop PV in all PV over the bars."""
+    cfg = spec["rooftop"]
+    pv = cap[cap.carrier.isin(cfg["of"])].pivot_table(
+        index=["technology", "case", "planning_horizon"],
+        columns="carrier",
+        values="value",
+        aggfunc="sum",
+        fill_value=0.0,
+    )
+    share = (100 * pv[cfg["carrier"]] / pv.sum(axis=1)).round()
+    lo, hi = share.min(), share.max()
+    return f"{lo:.0f}%" if lo == hi else f"{lo:.0f}–{hi:.0f}%"
+
+
+def plot_land_use(df: pd.DataFrame, cap: pd.DataFrame, spec: dict) -> plt.Figure:
+    """
+    Draws the land of each class as horizontal stacked bars, one column per
+    measure of land: the reference run per horizon on top, below the lower-
+    and higher-cost run of each technology and, apart, of the combined
+    technologies. With change, the runs show their change from the reference
+    run of the same horizon (on an axis of their own), with the net change as
+    diamond and in percent beside the bar; else their land, with the total
+    beside the bar and the reference run marked on it.
+    """
+    change = spec.get("change", False)
+    measures = spec["measures"]
+    horizons = [int(h) for h in spec["horizons"]]
+    base_horizons = [int(h) for h in spec.get("baseline_horizons", horizons)]
+    order = list(spec["classes"])
+    colors = {c: v["color"] for c, v in spec["classes"].items()}
+    labels = spec["case_labels"]
+    n, nb = len(horizons), len(base_horizons)
+    ys = {
+        "reference": np.arange(nb) * 1.9,
+        "low": np.arange(n) * PAIR_PITCH,
+        "high": np.arange(n) * PAIR_PITCH + PAIR_OFFSET,
+    }
+    change_span = PAIR_PITCH * (n - 1) + PAIR_OFFSET + 1.2
+    bars = {
+        key: d.set_index("class").value.reindex(order, fill_value=0.0)
+        for key, d in df.groupby(["measure", "technology", "case", "planning_horizon"])
+    }
+    totals = {k: v.sum() for k, v in bars.items()}
+    changes = ["low", "high"]
+    blocks = [
+        (spec["titles"][0], [("Baseline", ["reference"])]),
+        (spec["titles"][1], [(t, changes) for t in spec["technologies"]]),
+    ]
+    if spec.get("combined"):
+        blocks.append((spec["titles"][2], [(t, changes) for t in spec["combined"]]))
+    # Room for the totals beside the bars; columns as wide as their range
+    tops = {
+        m["title"]: max(
+            max(
+                v
+                for k, v in totals.items()
+                if k[0] == m["title"] and not (change and k[2] != "reference")
+            ),
+            m.get("reference", {}).get("value", 0),
+        )
+        * 1.12
+        for m in measures
+    }
+    # Change of each class from the reference run of the same horizon, and
+    # the range of the changes of each measure, with room for the labels
+    deltas = {
+        k: v - bars[(k[0], "Baseline", "reference", k[3])]
+        for k, v in bars.items()
+        if k[2] != "reference"
+    }
+    ranges = {}
+    for m in measures:
+        d = [v for k, v in deltas.items() if k[0] == m["title"]]
+        low = min(min(v.clip(upper=0).sum() for v in d), 0)
+        high = max(max(v.clip(lower=0).sum() for v in d), 0)
+        span = high - low
+        ranges[m["title"]] = (low - 0.14 * span, high + 0.14 * span)
+
+    fig = plt.figure(figsize=(PAGE_WIDTH, 7.6), facecolor=SURFACE, layout="constrained")
+    fig.get_layout_engine().set(wspace=0.06, hspace=0.012)
+    plots = fig.subfigures(1, 1)
+    plots.set_facecolor(SURFACE)
+    rows = []
+    for title, panels in blocks:
+        rows.append(("heading", title, None))
+        rows += [("panel", tech, cases) for tech, cases in panels]
+    grid = plots.add_gridspec(
+        len(rows),
+        len(measures),
+        height_ratios=[
+            1e-3
+            if kind == "heading"
+            else (1.9 * nb if cases == ["reference"] else change_span)
+            for kind, _, cases in rows
+        ],
+        width_ratios=spec.get("width_ratios", [1] * len(measures)),
+    )
+    panel_rows = [r for r, row in enumerate(rows) if row[0] == "panel"]
+    firsts = {}
+    for r, (kind, name, cases) in enumerate(rows):
+        if kind == "heading":
+            block_heading(plots.add_subplot(grid[r, :]), name)
+            continue
+        reference = cases == ["reference"]
+        for c, measure in enumerate(measures):
+            title = measure["title"]
+            ax = plots.add_subplot(grid[r, c])
+            for case in cases:
+                bar_horizons = base_horizons if reference else horizons
+                for y, h in zip(ys[case], bar_horizons):
+                    if change and not reference:
+                        base = totals[(title, "Baseline", "reference", h)]
+                        change_bar(ax, y, deltas[(title, name, case, h)], colors, base)
+                        continue
+                    left = 0.0
+                    for cls, v in bars[(title, name, case, h)].items():
+                        if v <= 0:
+                            continue
+                        ax.barh(
+                            y,
+                            v,
+                            left=left,
+                            height=0.72,
+                            color=colors[cls],
+                            edgecolor=SURFACE,
+                            linewidth=0.5,
+                            zorder=2,
+                        )
+                        left += v
+                    # Beside the bar; beside the mark of the reference run
+                    # where the bar ends too close before it for the label
+                    base = totals[(title, "Baseline", "reference", h)]
+                    near = not reference and 0 < base - left < 0.12 * tops[title]
+                    ax.annotate(
+                        f"{left:,.{measure['digits']}f}",
+                        (base if near else left, y),
+                        textcoords="offset points",
+                        xytext=(2, 0),
+                        ha="left",
+                        va="center",
+                        fontsize=5.5,
+                        color=TEXT_SECONDARY,
+                    )
+                    if not reference:
+                        # The reference run of the same horizon
+                        ax.plot(
+                            [base, base],
+                            [y - 0.5, y + 0.5],
+                            color=TEXT_PRIMARY,
+                            linewidth=1.1,
+                            solid_capstyle="butt",
+                            zorder=4,
+                        )
+            if (ref := measure.get("reference")) and (reference or not change):
+                ax.axvline(
+                    ref["value"],
+                    color=AXIS,
+                    linewidth=0.8,
+                    linestyle=(0, (3, 2)),
+                    zorder=1,
+                )
+                if r == panel_rows[0]:
+                    ax.annotate(
+                        ref["label"],
+                        (ref["value"], 1),
+                        xycoords=("data", "axes fraction"),
+                        textcoords="offset points",
+                        xytext=(3, -1),
+                        ha="left",
+                        va="top",
+                        fontsize=5.5,
+                        color=TEXT_SECONDARY,
+                    )
+            ax.axvline(0, color=ZERO, linewidth=0.8, zorder=3)
+            style_axis(ax, "x")
+            ax.set_ylim(
+                (1.9 * nb - 0.95, -0.95) if reference else (change_span - 0.6, -0.6)
+            )
+            if c > 0:
+                ax.set_yticks(np.concatenate([ys[case] for case in cases]), [])
+            else:
+                label_rows(ax, name, cases, ys, horizons, base_horizons, labels)
+            # One scale per measure (and one for its changes), labelled below
+            # the baseline and the last panel, with the title over the baseline
+            scale = (title, change and not reference)
+            if scale in firsts:
+                ax.sharex(firsts[scale])
+            else:
+                firsts[scale] = ax
+                if scale[1]:
+                    ax.set_xlim(*ranges[title])
+                    ax.xaxis.set_major_locator(
+                        MultipleLocator(
+                            measure.get("change_tick_step", measure["tick_step"])
+                        )
+                    )
+                    ax.xaxis.set_major_formatter(lambda v, _: signed(v))
+                else:
+                    ax.set_xlim(0, tops[title])
+                    ax.xaxis.set_major_locator(MultipleLocator(measure["tick_step"]))
+                    ax.xaxis.set_major_formatter(lambda v, _: f"{v:,.0f}")
+                if reference:
+                    ax.set_title(title, fontsize=7, color=TEXT_PRIMARY, pad=4)
+            if not reference and r != panel_rows[-1]:
+                ax.tick_params(axis="x", labelbottom=False)
+            elif r == panel_rows[-1]:
+                # A blank line below, which keeps a gap to the legend
+                label = measure.get("change_label", "") if change else ""
+                ax.set_xlabel(
+                    f"{label}\n ", fontsize=6.5, color=TEXT_PRIMARY, labelpad=4
+                )
+
+    notes = [line.format(rooftop=rooftop_share(cap, spec)) for line in spec["notes"]]
+    fig.supxlabel("\n".join(notes), fontsize=6, color=TEXT_SECONDARY)
+    present = set(df.loc[df.value > 1e-9, "class"])
+    entries = [(Patch(color=colors[c]), c) for c in order if c in present]
+    if change:
+        entries.append((NetChangeHandle("Net change"), ""))
+    else:
+        entries.append(
+            (
+                plt.Line2D(
+                    [],
+                    [],
+                    marker="|",
+                    linestyle="",
+                    markersize=7,
+                    markeredgewidth=1.1,
+                    color=TEXT_PRIMARY,
+                ),
+                "Baseline of the same year",
+            )
+        )
+    plots.legend(
+        [h for h, _ in entries],
+        [label for _, label in entries],
+        loc="outside lower center",
+        ncols=len(entries),
+        frameon=False,
+        labelcolor=TEXT_PRIMARY,
+        fontsize=6.5,
+        handlelength=1.0,
+        handletextpad=0.4,
+        columnspacing=1.6,
+        handler_map={NetChangeHandle: NetChangeHandle},
+    )
+    return fig
+
+
+def change_bar(
+    ax: plt.Axes,
+    y: float,
+    delta: pd.Series,
+    colors: dict[str, str],
+    reference: float,
+) -> None:
+    """
+    Draws the change of each class as a stacked bar from zero (increases right,
+    decreases left), the net change as diamond and in percent of the
+    reference beside the outer end of the bar on its side.
+    """
+    pos = neg = 0.0
+    for cls, v in delta.items():
+        if abs(v) < 1e-9:
+            continue
+        ax.barh(
+            y,
+            v,
+            left=pos if v > 0 else neg,
+            height=0.72,
+            color=colors[cls],
+            edgecolor=SURFACE,
+            linewidth=0.5,
+            zorder=2,
+        )
+        pos += max(v, 0)
+        neg += min(v, 0)
+    net = pos + neg
+    ax.scatter(
+        net,
+        y,
+        marker="D",
+        s=14,
+        color=TEXT_PRIMARY,
+        edgecolor=SURFACE,
+        linewidth=0.7,
+        zorder=4,
+    )
+    ax.annotate(
+        f"{signed(100 * net / reference)}%",
+        (neg if net < 0 else pos, y),
+        textcoords="offset points",
+        xytext=(-4 if net < 0 else 4, 0),
+        ha="right" if net < 0 else "left",
+        va="center",
+        fontsize=5.5,
+        color=TEXT_SECONDARY,
+    )
+
+
 # --- main ---------------------------------------------------------------------
 
 
@@ -1229,6 +1622,13 @@ def main(argv: list[str] | None = None) -> None:
         balances = pd.read_csv(sets[mix["set"]] / "energy_balances_summary.csv")
         df = supply_mix(balances, mix)
         save(plot_supply_mix(df, mix), out, mix["file"], df.round({"value": 3}))
+
+    land = config.get("land_use")
+    if land:
+        cap = capacities(sets[land["set"]], land)
+        df = land_use(cap, land)
+        fig = plot_land_use(df, cap, land)
+        save(fig, out, land["file"], df.round({"value": 3}))
 
 
 if __name__ == "__main__":
