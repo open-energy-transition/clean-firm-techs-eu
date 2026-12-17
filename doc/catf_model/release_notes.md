@@ -7,7 +7,7 @@
 <!-- Upcoming Release -->
 <!-- ================= -->
 
-* Set `marginal_cost` of the geothermal reservoirs to 0.1 EUR/MWh in the EGS scenarios (`adjustments` in `scenarios.yaml`) and changed `max_hours` to 24h to avoid numeric troubles ([#90](https://github.com/open-energy-transition/clean-firm-techs-eu/pull/90)).
+* Set `marginal_cost` of the geothermal reservoirs to 0.1 EUR/MWh in the EGS scenarios (`adjustments` in `scenarios.yaml`) and `max_hours` to 24h (`config.base.yaml`) to avoid numeric troubles ([#90](https://github.com/open-energy-transition/clean-firm-techs-eu/pull/90)).
 
 * Carry storage units built in a planning horizon (e.g. iron-air) over to the later horizons in myopic runs (`add_brownfield`), instead of building them again from zero; extendable storage units get the lifetime of their store from the cost data instead of an infinite lifetime ([#88](https://github.com/open-energy-transition/clean-firm-techs-eu/pull/88)).
 
