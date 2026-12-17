@@ -72,6 +72,7 @@ sector:
   # Advanced geothermal
   enhanced_geothermal:
     enable: false
+    max_hours: 24  # reservoir storage hours to avoid numeric troubles
 
   # Disabled CCS technologies
   dac: false
