@@ -37,9 +37,11 @@ sector:
   industry: true
   agriculture: true
 
-  # Disabled sectors
-  shipping: false
-  aviation: false
+  # Aviation and shipping, with shipping fuel chosen between methanol and oil
+  # (the default fixed shares reach 100% methanol by 2050)
+  aviation: true
+  shipping: true
+  shipping_endogenous: [methanol, oil]
 
   # Enabled technologies
   fossil_fuels: true
