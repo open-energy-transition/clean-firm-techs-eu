@@ -46,6 +46,7 @@ Each scenario changes one assumption and keeps everything else at the baseline. 
 | `transmission-optimal-expansion` | Cost-optimal transmission expansion (`transmission_limit: copt`) instead of today's grid volume (`v1.0`) |
 | `transmission-volume-1.25` | Transmission volume up to 25% above the previous planning horizon's grid (transmission_limit: v1.25), i.e. at most 1.25× / 1.56× / 1.95× today's grid in 2030 / 2040 / 2050 |
 | `co2-sink-500` / `co2-sink-100` | Price of the CO2 load sink (`solving: options: load_sinks: carriers: co2`) 500 / 100 instead of 1000 EUR/tCO2 |
+| `nuclear-phase-out` | Existing and planned nuclear plants as in the baseline in 2030, all retired in 2040 and 2050 (`adjustments`: `p_nom` of the `nuclear` links times 0); 2030 reuses the baseline's solved network |
 
 The CO2 load sink absorbs emissions above the CO2 cap at its price, so this price is the ceiling of the CO2 price. In the baseline, the ceiling binds in 2040 and 2050 (CO2 price 1000 EUR/tCO2), mostly because of process emissions that cannot be captured without the advanced CCS technologies. `co2-sink-500` and `co2-sink-100` (about today's EU ETS price) lower the ceiling, so the 2040 and 2050 caps are exceeded further and system costs fall partly because less is abated; 2030 is not affected. The penalty paid for the sink is shown apart from Capex and Opex in the cost plots.
 
