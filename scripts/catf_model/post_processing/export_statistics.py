@@ -28,7 +28,8 @@ as ``advanced <carrier>`` (see advanced_carriers.py).
 
 Demand is the annual consumption of loads per carrier, without loads at CO2 buses.
 
-All CSVs are in MW, MWh and EUR/a.
+All CSVs are in MW, MWh and EUR/a. The capacities and generation also have the
+share of each carrier in the total of its panel (``percent_of_panel``, in %).
 """
 
 import logging
@@ -93,10 +94,19 @@ def storage_capacity(n: pypsa.Network, carriers: list[str]) -> pd.Series:
 
 
 def to_long(values: dict[str, pd.Series], unit: str) -> pd.DataFrame:
-    """Combines a series per panel into a table with the columns panel, carrier, unit and value."""
+    """
+    Combines a series per panel into a table with the columns panel, carrier,
+    unit, value and percent_of_panel (share of the panel total in %).
+    """
     data = pd.concat(values, names=["panel", "carrier"]).rename("value").reset_index()
     data.insert(2, "unit", unit)
+    data["percent_of_panel"] = percent_of_panel(data, ["panel"])
     return data
+
+
+def percent_of_panel(data: pd.DataFrame, by: list[str]) -> pd.Series:
+    """Returns the value of each row in % of the total of its group of rows ``by``."""
+    return (data.value / data.groupby(by).value.transform("sum") * 100).round(2)
 
 
 def extract_costs(n: pypsa.Network, path: str) -> None:

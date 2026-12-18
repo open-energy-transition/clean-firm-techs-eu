@@ -7,6 +7,14 @@
 <!-- Upcoming Release -->
 <!-- ================= -->
 
+* Set `marginal_cost` of the geothermal reservoirs to 0.1 EUR/MWh in the EGS scenarios (`adjustments` in `scenarios.yaml`) and `max_hours` to 24h (`config.base.yaml`) to avoid numeric troubles ([#90](https://github.com/open-energy-transition/clean-firm-techs-eu/pull/90)).
+
+* Add the column `percent_of_panel` to the capacity and generation CSVs per run (`<run>/csvs/statistics/`) and to the summary of a scenario set (`comparison_plots/<comparison>/statistics_summary.csv`): the share of each technology in the total of its panel (e.g. Electricity) in % ([#91](https://github.com/open-energy-transition/clean-firm-techs-eu/pull/91)).
+
+* Add the sensitivity figure of the final report (`scripts/catf_model/post_processing/plot_report_figures.py`, set in `config/catf_model/report_figures.yaml`), which compares runs of several scenario sets outside of Snakemake: a tornado chart of the change of the cost per unit of final energy and of the emissions above the CO2 target in 2040 and 2050 for the established-technology costs, demand, demand flexibility, transmission expansion, the CO2 price ceiling and the advanced technologies, one at a time and all together ([#89](https://github.com/open-energy-transition/clean-firm-techs-eu/pull/89)).
+
+* Carry storage units built in a planning horizon (e.g. iron-air) over to the later horizons in myopic runs (`add_brownfield`), instead of building them again from zero; extendable storage units get the lifetime of their store from the cost data instead of an infinite lifetime ([#88](https://github.com/open-energy-transition/clean-firm-techs-eu/pull/88)).
+
 * Add plots of the electricity and heat supply mix of the baseline and its change in the advanced-technology runs per planning horizon (`catf_model: post_processing: mix_change`) ([#85](https://github.com/open-energy-transition/clean-firm-techs-eu/pull/85)).
 
 * Add the individual sensitivities `co2-sink-500` and `co2-sink-100`, which lower the price of the CO2 load sink, i.e. the ceiling of the CO2 price, from 1000 to 500 and 100 EUR/tCO2, and their row in the sensitivity plot ([#87](https://github.com/open-energy-transition/clean-firm-techs-eu/pull/87)).
