@@ -17,6 +17,7 @@ The CATF model is built from stacked config files in `config/catf_model/`. Files
 | `config.initial.yaml` | Initial scenario set: picks `baseline`, `high-need` and `low-need` with `run.name`. |
 | `config.sensitivity.yaml` | Sensitivity scenario set: picks `baseline` and the individual sensitivities with `run.name`. |
 | `config.advanced.yaml` | Advanced-technology scenario set: picks `baseline` and the advanced-technology scenarios with `run.name`. |
+| `config.final.yaml` | Scenario set of the final report (23 runs): `baseline`, the advanced-technology scenarios, the high and low battery, wind, solar and demand sensitivities, `transmission-optimal-expansion` and `nuclear-phase-out`. |
 | `config.test.yaml` | Optional overlay for quick tests: one week of snapshots, 28 time segments, `run.prefix: test`. |
 
 All scenario sets share one prefix (`catf`) and one scenario file. A run that is in several sets, such as `baseline`, is solved only once and reused. The set overlays only choose the runs (`run.name`) and the folder of the comparison plots (`catf_model.post_processing.comparison`). Settings that change a run belong in `scenarios.yaml`, not in an overlay; otherwise the run would be rebuilt.
