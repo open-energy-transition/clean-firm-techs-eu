@@ -13,6 +13,50 @@ catf_model:
     # advanced-technology scenarios) is exported as "advanced <carrier>", apart
     # from existing and planned plants
     advanced_carriers: [nuclear]
+    # Labels of the runs in plots, grouped in sections: heading -> run -> label.
+    # Plots that use them (e.g. plot_carbon_capture) show the runs of the set in
+    # this order under the section headings; runs of the set not listed here
+    # come last under their own name, and listed runs not in the set are left out.
+    run_labels:
+      Baseline:
+        baseline: Baseline
+      Established technologies:
+        low-wind: Wind −25% cost
+        high-wind: Wind +33% cost
+        low-solar: Solar −25% cost
+        high-solar: Solar +33% cost
+        low-battery: Battery −25% cost
+        high-battery: Battery +33% cost
+        low-gas: Gas plant −25% cost
+        high-gas: Gas plant +33% cost
+        low-biomass: Biomass plant −25% cost
+        high-biomass: Biomass plant +33% cost
+        low-gas-fuel: Gas fuel −25% price
+        high-gas-fuel: Gas fuel +33% price
+      Demand, transmission and nuclear:
+        low-demand: Electricity demand −10%
+        high-demand: Electricity demand +10%
+        high-need-dsm: Less demand flexibility
+        low-need-dsm: More demand flexibility
+        transmission-volume-1.25: Transmission +25% per horizon
+        transmission-optimal-expansion: Transmission cost-optimal
+        co2-sink-500: CO2 price ceiling 500 EUR/t
+        co2-sink-100: CO2 price ceiling 100 EUR/t
+        nuclear-phase-out: Nuclear phase-out from 2040
+      Advanced technologies:
+        low-nuclear: New-build nuclear, lower cost
+        high-nuclear: New-build nuclear, higher cost
+        low-geothermal: Enhanced geothermal, lower cost
+        high-geothermal: Enhanced geothermal, higher cost
+        low-hydrogen: Hydrogen, lower cost
+        high-hydrogen: Hydrogen, higher cost
+        low-ccs: Carbon capture, lower cost
+        high-ccs: Carbon capture, higher cost
+        low-iron-air: Iron-air storage, lower cost
+        high-iron-air: Iron-air storage, higher cost
+      All advanced technologies:
+        low-advanced-all: All advanced technologies, lower cost
+        high-advanced-all: All advanced technologies, higher cost
     # Subfolder of results/<prefix>/comparison_plots/ for the plots comparing
     # the runs in run.name, so that scenario sets sharing a prefix do not
     # overwrite each other's comparison plots
@@ -71,6 +115,81 @@ catf_model:
         edges: [175, 200, 225]
         # Hue and lightness both change from band to band (amber -> purple)
         colors: ["#f5b700", "#f0731f", "#c62d42", "#5b1a6e"]
+    # Carbon capture plot (plot_carbon_capture): where CO2 is captured in every
+    # run of the set and planning horizon, one block of bars per panel and one
+    # column per horizon, with the CO2 captured per row from the co2 stored bus.
+    carbon_capture:
+      # Panels, top to bottom. A segment sums the supply (positive balance) of
+      # its carriers at its bus carriers in the energy balances
+      # (csvs/energy_balances/<horizon>.csv). captured: carriers whose CO2 sent
+      # to the co2 stored bus is shown as CO2 captured of the panel.
+      panels:
+        Cement & processes:
+          unit: Mt CO2
+          segments:
+            Fitted with carbon capture:
+              bus_carriers: [co2 stored]
+              carriers: [process emissions CC]
+            CO2 released:
+              bus_carriers: [co2]
+              carriers: [process emissions, process emissions CC]
+          captured: [process emissions CC]
+        Industrial heat:
+          unit: TWh
+          segments:
+            Fitted with carbon capture:
+              bus_carriers: [solid biomass for industry, gas for industry]
+              carriers: [solid biomass for industry CC, gas for industry CC]
+            Bioenergy:
+              bus_carriers: [solid biomass for industry]
+              carriers: [solid biomass for industry]
+            Gas (fossil and biogas):
+              bus_carriers: [gas for industry]
+              carriers: [gas for industry]
+          captured: [solid biomass for industry CC, gas for industry CC]
+        Gas supply:
+          unit: TWh
+          segments:
+            Fitted with carbon capture:
+              bus_carriers: [gas]
+              carriers: [biogas to gas CC]
+            Bioenergy:
+              bus_carriers: [gas]
+              carriers: [biogas to gas]
+            Synthetic:
+              bus_carriers: [gas]
+              carriers: [Sabatier]
+            Fossil fuels:
+              bus_carriers: [gas]
+              carriers: [gas]
+          captured: [biogas to gas CC]
+        Hydrogen:
+          unit: TWh
+          segments:
+            Fitted with carbon capture:
+              bus_carriers: [H2]
+              carriers: [SMR CC]
+            Fossil fuels:
+              bus_carriers: [H2]
+              carriers: [SMR]
+            Electrolysis:
+              bus_carriers: [H2]
+              carriers: [H2 Electrolysis]
+          captured: [SMR CC]
+      # One color per segment name, shared by all panels
+      colors:
+        Fitted with carbon capture: "#2a78d6"
+        Bioenergy: "#7c9a2d"
+        Gas (fossil and biogas): "#a3a19b"
+        Fossil fuels: "#6b6a66"
+        Synthetic: "#8a5f82"
+        Electrolysis: "#2bb5a5"
+        CO2 released: "#a51d16"
+      notes:
+      - "Cement & processes: CO2 from industrial processes (mainly cement), captured or released."
+      - "Industrial heat: fuel delivered for industrial heat; with carbon capture, 10% of the fuel goes to the capture plant. Gas comes from the gas network, a mix of fossil gas and biogas (see Gas supply)."
+      - "Hydrogen: fossil fuels is steam methane reforming (SMR) of gas without carbon capture."
+      - "CO2 captured: CO2 sent to storage from the plants of the panel. Carbon capture is available only in the carbon capture and all-advanced-technology runs."
     marginal_prices:
       # Bus carriers to export, or "all" for every bus carrier in the network
       carriers:
