@@ -7,6 +7,8 @@
 <!-- Upcoming Release -->
 <!-- ================= -->
 
+* Add the carbon capture plots (`plots/carbon_capture_<figure>_<horizon>.png` of the comparison plots, `catf_model: post_processing: carbon_capture`): where CO2 is captured in cement and processes, industrial heat, gas supply and hydrogen compared with the baseline, for the lower and higher cost carbon capture runs and for all advanced technologies together, in 2040 and 2050 ([#97](https://github.com/open-energy-transition/clean-firm-techs-eu/pull/97)).
+
 * Set `marginal_cost` of the geothermal reservoirs to 0.1 EUR/MWh in the EGS scenarios (`adjustments` in `scenarios.yaml`) and `max_hours` to 24h (`config.base.yaml`) to avoid numeric troubles ([#90](https://github.com/open-energy-transition/clean-firm-techs-eu/pull/90)).
 
 * Add the column `percent_of_panel` to the capacity and generation CSVs per run (`<run>/csvs/statistics/`) and to the summary of a scenario set (`comparison_plots/<comparison>/statistics_summary.csv`): the share of each technology in the total of its panel (e.g. Electricity) in % ([#91](https://github.com/open-energy-transition/clean-firm-techs-eu/pull/91)).
