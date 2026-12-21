@@ -760,17 +760,34 @@ rule plot_capacity_change:
         scripts("catf_model/post_processing/plot_capacity_change.py")
 
 
+CATF_CARBON_CAPTURE = config["catf_model"]["post_processing"]["carbon_capture"]
+CATF_CARBON_CAPTURE_RUNS = [
+    CATF_CARBON_CAPTURE["reference"],
+    *[
+        run
+        for figure in CATF_CARBON_CAPTURE["figures"].values()
+        for group in figure["groups"].values()
+        for run in group.values()
+    ],
+]
+
+
 rule plot_carbon_capture:
-    """Plots where CO2 is captured (cement and processes, industrial heat, gas supply, hydrogen) in all runs and planning horizons."""
+    """Plots where CO2 is captured (cement and processes, industrial heat, gas supply, hydrogen) in the runs with carbon capture compared with the reference run, per figure and planning horizon."""
     input:
         # Ordered by run, then horizon, as the script expects
         balances=expand(
             RESULTS + "csvs/energy_balances/{horizon}.csv",
-            run=CATF_RUNS,
-            horizon=config["planning_horizons"],
+            run=CATF_CARBON_CAPTURE_RUNS,
+            horizon=CATF_CARBON_CAPTURE["horizons"],
         ),
     output:
-        plot=CATF_COMPARISON + "plots/carbon_capture.png",
+        # Ordered by figure, then horizon, as the script expects
+        plots=expand(
+            CATF_COMPARISON + "plots/carbon_capture_{figure}_{horizon}.png",
+            figure=list(CATF_CARBON_CAPTURE["figures"]),
+            horizon=CATF_CARBON_CAPTURE["horizons"],
+        ),
         csv=CATF_COMPARISON + "carbon_capture.csv",
     log:
         CATF_COMPARISON + "logs/plot_carbon_capture.log",
@@ -778,12 +795,8 @@ rule plot_carbon_capture:
     resources:
         mem_mb=2000,
     params:
-        runs=CATF_RUNS,
-        planning_horizons=config["planning_horizons"],
-        carbon_capture=config_provider(
-            "catf_model", "post_processing", "carbon_capture"
-        ),
-        run_labels=config_provider("catf_model", "post_processing", "run_labels"),
+        runs=CATF_CARBON_CAPTURE_RUNS,
+        carbon_capture=CATF_CARBON_CAPTURE,
         sequestration_potential=config_provider("sector", "co2_sequestration_potential"),
     script:
         scripts("catf_model/post_processing/plot_carbon_capture.py")
@@ -792,7 +805,12 @@ rule plot_carbon_capture:
 rule catf_post_processing:
     """Collects all CATF post-processing outputs."""
     input:
-        rules.plot_carbon_capture.output,
+        # Only for scenario sets with the carbon capture runs (e.g. advanced)
+        (
+            rules.plot_carbon_capture.output
+            if set(CATF_CARBON_CAPTURE_RUNS) <= set(CATF_RUNS)
+            else []
+        ),
         # Only for scenario sets with the runs to compare (e.g. advanced)
         (
             [rules.plot_mix_change.output, rules.plot_capacity_change.output]

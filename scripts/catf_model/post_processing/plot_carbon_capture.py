@@ -2,33 +2,35 @@
 #
 # SPDX-License-Identifier: MIT
 """
-Plots where CO2 is captured in all runs and planning horizons of a scenario set.
+Plots where CO2 is captured in the carbon capture runs, compared with a reference run.
 
-Reads the energy balances of every run and planning horizon
+Reads the energy balances of the runs and planning horizons
 (``csvs/energy_balances/<horizon>.csv`` of ``export_energy_balances``) and, per
-panel set in ``catf_model.post_processing.carbon_capture.panels`` (e.g. cement
-and processes, industrial heat, gas supply, hydrogen), sums the supply (positive
+panel set in ``catf_model.post_processing.carbon_capture.panels`` (cement and
+processes, industrial heat, gas supply, hydrogen), sums the supply (positive
 balance) of the carriers of each segment at its bus carriers, e.g. the fuel
 delivered for industrial heat by plants with and without carbon capture. The
 CO2 captured of a panel is the CO2 its plants send to the ``co2 stored`` bus.
 
-The figure has one block of panels per panel set, top to bottom, and one column
-per planning horizon. Each block has a stacked bar per run, grouped in the
-sections and with the labels of ``catf_model.post_processing.run_labels``, with
-the CO2 captured (Mt) at the end of the bar. Runs of the set that are not in a section
-are added at the end under their own name.
+One figure per entry of ``catf_model.post_processing.carbon_capture.figures``
+(e.g. the carbon capture runs, all advanced technologies together) and planning
+horizon in ``catf_model.post_processing.carbon_capture.horizons``: per panel, a
+stacked bar for the reference run (e.g. baseline) and for each run of the
+figure's groups (e.g. lower and higher cost), with the values in the segments and
+the CO2 captured of the row in the column on the right. The notes end with the
+CO2 captured by all plants, including those of no panel.
 
 Also writes the plotted values as a long-format CSV with the columns scenario,
 planning_horizon, panel, segment, value and unit; the CO2 captured of a panel is
-the segment ``CO2 captured`` (Mt CO2), and the CO2 captured by all plants, also
-those of no panel, is the panel ``All plants``.
+the segment ``CO2 captured`` (Mt CO2), and the CO2 captured by all plants is the
+panel ``All plants``.
 """
 
 import logging
 import textwrap
 
+import matplotlib.colors as mcolors
 import matplotlib.pyplot as plt
-import numpy as np
 import pandas as pd
 
 from scripts._helpers import configure_logging, set_scenario_config
@@ -37,31 +39,26 @@ logger = logging.getLogger(__name__)
 
 # Full page width of the report (A4 with 2.5 cm margins), in inches
 PAGE_WIDTH = 6.3
-# Height of a row of bars and of a section heading, in inches
-ROW_HEIGHT = 0.1
 
 SURFACE = "#ffffff"
 TEXT_PRIMARY = "#191919"
 TEXT_SECONDARY = "#5c5c5c"
-GRID = "#e6e6e6"
 
 CAPTURED = "CO2 captured"
 ALL_PLANTS = "All plants"
 CO2_STORED = "co2 stored"
-OTHER_SECTION = "Other runs"
-# Segment whose color the CO2 captured numbers take
+# Segment of the plants fitted with carbon capture
 CAPTURE_SEGMENT = "Fitted with carbon capture"
 # Characters per line of the notes
-NOTE_WIDTH = 165
+NOTE_WIDTH = 140
+# Smallest segment, as a share of the largest bar of the panel, labelled inside
+LABEL_MIN = 0.07
 
 plt.rcParams.update(
     {
         "font.family": "sans-serif",
-        "font.size": 6,
-        "axes.titlesize": 6.5,
-        "xtick.labelsize": 5.5,
-        "ytick.labelsize": 6,
-        "legend.fontsize": 6,
+        "font.size": 6.5,
+        "legend.fontsize": 6.5,
         "pdf.fonttype": 42,
     }
 )
@@ -119,220 +116,247 @@ def carbon_capture_table(
     return pd.DataFrame(rows)
 
 
-def row_layout(sections: dict, runs: list[str]) -> list[tuple[str, str | None, str]]:
-    """
-    Returns the rows top to bottom as (kind, run, label): a section heading
-    ("head") before the runs ("run") of each section that has runs in the set.
-    Runs of the set in no section come last, under their own name.
-    """
-    listed = {run for section in sections.values() for run in section}
-    sections = dict(sections)
-    other = [run for run in runs if run not in listed]
-    if other:
-        sections[OTHER_SECTION] = {run: run for run in other}
-    rows = []
-    for section, members in sections.items():
-        present = [(run, label) for run, label in members.items() if run in runs]
-        if not present:
-            continue
-        rows.append(("head", None, section))
-        rows += [("run", run, label) for run, label in present]
+def run_rows(reference: str, groups: dict) -> list[tuple[str | None, str, str]]:
+    """Returns the rows top to bottom as (group, case, run): the reference run, then the runs of each group."""
+    rows = [(None, reference, reference)]
+    for group, cases in groups.items():
+        rows += [(group, case, run) for case, run in cases.items()]
     return rows
 
 
-# --- figure -------------------------------------------------------------------
+def text_color(color: str) -> str:
+    """Returns white on dark and black on light segment colors."""
+    r, g, b = mcolors.to_rgb(color)
+    return "white" if 0.299 * r + 0.587 * g + 0.114 * b < 0.6 else TEXT_PRIMARY
 
 
-def y_positions(rows: list[tuple]) -> np.ndarray:
-    """Returns the y of each row, top to bottom, with a gap before each section heading."""
-    y, out = 0.0, []
-    for i, (kind, _, _) in enumerate(rows):
-        if kind == "head" and i:
-            y -= 0.6
-        out.append(y)
-        y -= 1
-    return np.array(out)
-
-
-def plot_carbon_capture(
-    df: pd.DataFrame,
+def plot_horizon(
+    values: pd.Series,
+    horizon: int,
     rows: list[tuple],
-    horizons: list[int],
     panels: dict,
     colors: dict[str, str],
+    title: str,
+    subtitle: str,
     notes: list[str],
 ) -> plt.Figure:
-    """Plots one block of stacked bars per panel and one column per horizon, each horizon on its own scale."""
-    ys = y_positions(rows)
-    run_rows = [(y, run) for y, (kind, run, _) in zip(ys, rows) if kind == "run"]
-    ylim = (ys[-1] - 0.6, ys[0] + 0.6)
-    rows_height = (ylim[1] - ylim[0]) * ROW_HEIGHT
+    """Plots the panels of one planning horizon, top to bottom, with the CO2 captured on the right."""
     notes = [textwrap.fill(note, NOTE_WIDTH) for note in notes]
     note_lines = sum(note.count("\n") + 1 for note in notes)
 
-    # Layout in inches, top to bottom
-    head, title, ticks, gap = 0.3, 0.2, 0.16, 0.14
-    legend, note_line = 0.32, 0.095
+    # Layout in inches: rows of the reference and of each group, a gap between
+    row, gap = 0.2, 0.12
+    groups = [g for g in dict.fromkeys(g for g, _, _ in rows) if g is not None]
+    ys, y = [], 0.0
+    for i, (group, _, _) in enumerate(rows):
+        if i and group != rows[i - 1][0]:
+            y += gap
+        ys.append(y + row / 2)
+        y += row
+    rows_height = y
+    head, heading_h, panel_gap, legend, note_line = 0.55, 0.24, 0.16, 0.3, 0.11
     height = (
         head
-        + len(panels) * (title + rows_height + ticks + gap)
+        + len(panels) * (heading_h + rows_height + panel_gap)
         + legend
         + note_lines * note_line
         + 0.1
     )
     fig = plt.figure(figsize=(PAGE_WIDTH, height), facecolor=SURFACE)
-    left, right, wspace = 0.3, 0.98, 0.025
-    width = (right - left - wspace * (len(horizons) - 1)) / len(horizons)
+    left, right = 0.25, 0.86
 
-    values = df.set_index(["panel", "scenario", "planning_horizon", "segment"]).value
+    fig.text(
+        0.01,
+        1 - 0.12 / height,
+        title.format(horizon=horizon),
+        ha="left",
+        va="top",
+        fontsize=9,
+        fontweight="bold",
+        color=TEXT_PRIMARY,
+    )
+    fig.text(
+        0.01,
+        1 - 0.32 / height,
+        subtitle,
+        ha="left",
+        va="top",
+        fontsize=6.5,
+        color=TEXT_SECONDARY,
+    )
+    # Over the CO2 captured column, at the title of the first panel
+    fig.text(
+        0.99,
+        1 - (head + heading_h / 2) / height,
+        f"{CAPTURED}\n(Mt)",
+        ha="right",
+        va="center",
+        fontsize=6.5,
+        fontweight="bold",
+        color=TEXT_PRIMARY,
+    )
+
     used = []
     top = height - head
-    for p, (panel, spec) in enumerate(panels.items()):
+    for panel, spec in panels.items():
         segments = list(spec["segments"])
-        data = values.loc[panel].unstack("segment")
-        totals = data[segments].sum(axis=1)
-        bottom = top - title - rows_height
-        fig.text(
+        data = (
+            values.loc[panel].xs(horizon, level="planning_horizon").unstack("segment")
+        )
+        xmax = max(
+            data.loc[[run for _, _, run in rows], segments].sum(axis=1).max(), 1e-9
+        )
+        heading = fig.text(
             0.01,
-            (top - title / 2) / height,
+            (top - heading_h / 2) / height,
             panel,
             ha="left",
             va="center",
-            fontsize=7,
+            fontsize=7.5,
             fontweight="bold",
             color=TEXT_PRIMARY,
         )
-        fig.text(
-            left - 0.01,
-            (top - title / 2) / height,
+        bottom = top - heading_h - rows_height
+        ax = fig.add_axes([left, bottom / height, right - left, rows_height / height])
+        ax.set_xlim(0, xmax * 1.25)
+        ax.set_ylim(rows_height, 0)
+        ax.axis("off")
+        # Unit right of the panel title
+        ax.annotate(
             spec["unit"],
-            ha="right",
+            (1, 0.5),
+            xycoords=heading,
+            xytext=(4, 0),
+            textcoords="offset points",
+            ha="left",
             va="center",
-            fontsize=5.5,
+            fontsize=6,
             color=TEXT_SECONDARY,
+            annotation_clip=False,
         )
-        for h, horizon in enumerate(horizons):
-            # Scale of each horizon, as the supply differs much between horizons
-            xmax = totals.xs(horizon, level="planning_horizon").max() or 1
-            ax = fig.add_axes(
-                [
-                    left + h * (width + wspace),
-                    bottom / height,
-                    width,
-                    rows_height / height,
-                ]
-            )
-            ax.set_facecolor(SURFACE)
-            ax.grid(axis="x", color=GRID, linewidth=0.5, zorder=0)
-            ax.tick_params(colors=TEXT_SECONDARY, length=0, pad=1.5)
-            for side in ["top", "right", "left", "bottom"]:
-                ax.spines[side].set_visible(False)
 
-            for y, run in run_rows:
-                row = data.loc[(run, horizon)]
-                start = 0.0
-                for segment in segments:
-                    value = row[segment]
-                    if value <= 0:
-                        continue
-                    ax.barh(
-                        y,
-                        value,
-                        left=start,
-                        height=0.72,
-                        color=colors[segment],
-                        linewidth=0,
-                        zorder=3,
-                    )
-                    start += value
-                    # Only segments large enough to see are in the legend
-                    if value >= 0.005 * xmax and segment not in used:
-                        used.append(segment)
-                captured = row[CAPTURED]
-                if round(captured) > 0:
+        for y, (group, case, run) in zip(ys, rows):
+            r = data.loc[run]
+            start = 0.0
+            small_capture = 0.0
+            for segment in segments:
+                value = r[segment]
+                if value <= 0:
+                    continue
+                color = colors[segment]
+                ax.barh(
+                    y, value, left=start, height=row * 0.8, color=color, linewidth=0
+                )
+                if value >= LABEL_MIN * xmax:
                     ax.text(
-                        start + 0.015 * xmax,
+                        start + value / 2,
                         y,
-                        f"{captured:,.0f}",
+                        f"{value:,.0f}",
+                        ha="center",
                         va="center",
-                        ha="left",
-                        fontsize=5.5,
-                        fontweight="bold",
-                        color=colors[CAPTURE_SEGMENT],
-                        zorder=4,
+                        fontsize=6,
+                        fontweight="bold" if segment == CAPTURE_SEGMENT else "normal",
+                        color=text_color(color),
                     )
-
-            ax.set_xlim(0, xmax * 1.2)
-            ax.set_ylim(*ylim)
-            ax.xaxis.set_major_locator(plt.MaxNLocator(3))
-            ax.xaxis.set_major_formatter(plt.FuncFormatter(lambda v, _: f"{v:,.0f}"))
-            ax.set_yticks(ys)
-            if h == 0:
-                labels = ax.set_yticklabels([label for _, _, label in rows])
-                for label, (kind, _, _) in zip(labels, rows):
-                    if kind == "head":
-                        label.set_fontweight("bold")
-                        label.set_color(TEXT_SECONDARY)
-                    else:
-                        label.set_color(TEXT_PRIMARY)
-            else:
-                ax.set_yticklabels([])
-            if p == 0:
-                fig.text(
-                    left + h * (width + wspace) + width / 2,
-                    (height - head / 2) / height,
-                    str(horizon),
-                    ha="center",
+                elif segment == CAPTURE_SEGMENT:
+                    small_capture = value
+                start += value
+                if value >= 0.005 * xmax and segment not in used:
+                    used.append(segment)
+            if round(small_capture) > 0:
+                ax.text(
+                    start + 0.01 * xmax,
+                    y,
+                    f"{small_capture:,.0f} with capture",
+                    ha="left",
                     va="center",
-                    fontsize=7,
-                    fontweight="bold",
+                    fontsize=6,
                     color=TEXT_PRIMARY,
                 )
-        top = bottom - ticks - gap
+            # Case label left of the bar, CO2 captured on the right
+            fig.text(
+                left - 0.008,
+                (bottom + rows_height - y) / height,
+                case,
+                ha="right",
+                va="center",
+                fontsize=6,
+                color=TEXT_SECONDARY,
+            )
+            captured = r[CAPTURED]
+            fig.text(
+                0.99,
+                (bottom + rows_height - y) / height,
+                f"{captured:,.0f}" if round(captured) > 0 else "–",
+                ha="right",
+                va="center",
+                fontsize=6.5,
+                fontweight="bold",
+                color=TEXT_PRIMARY,
+            )
+        # Group labels, centred on the rows of their group
+        for group in groups:
+            gy = [y for y, (g, _, _) in zip(ys, rows) if g == group]
+            fig.text(
+                0.04,
+                (bottom + rows_height - sum(gy) / len(gy)) / height,
+                textwrap.fill(group, 16),
+                ha="left",
+                va="center",
+                fontsize=6.5,
+                color=TEXT_PRIMARY,
+            )
+        top = bottom - panel_gap
 
-    # Legend of the segments shown, in the order of the colors, and of the CO2
-    # captured at the bar ends
     used = [segment for segment in colors if segment in used]
-    handles = [
-        plt.Rectangle((0, 0), 1, 1, color=colors[segment], linewidth=0)
-        for segment in used
-    ]
-    handles.append(plt.Line2D([], [], linestyle="none"))
     fig.legend(
-        handles,
-        used + [f"Numbers in bold: {CAPTURED} [Mt]"],
-        loc="center",
-        bbox_to_anchor=(0.5, (top + gap - legend / 2) / height),
-        ncol=4,
+        [plt.Rectangle((0, 0), 1, 1, color=colors[s], linewidth=0) for s in used],
+        used,
+        loc="center left",
+        bbox_to_anchor=(0.005, (top + panel_gap - legend / 2) / height),
+        ncol=len(used),
         frameon=False,
         handlelength=1,
         handleheight=1,
-        columnspacing=1.2,
+        columnspacing=1.4,
     )
     fig.text(
-        0.5,
-        0.05 / height,
+        0.01,
+        0.06 / height,
         "\n".join(notes),
-        ha="center",
+        ha="left",
         va="bottom",
-        fontsize=5.5,
+        fontsize=6,
         color=TEXT_SECONDARY,
-        linespacing=1.35,
+        linespacing=1.4,
     )
     return fig
 
 
-def sequestration_note(potential: dict, horizons: list[int]) -> str:
-    """Returns the note on the limit of the CO2 stored per horizon, from the sector config."""
-    limits = {int(y): v for y, v in potential.items()}
-    shown = [h for h in horizons if h in limits]
-    if not shown:
+def total_note(
+    df: pd.DataFrame, horizon: int, rows: list[tuple], potential: dict
+) -> str:
+    """Returns the note on the CO2 captured by all plants of the runs with capture, and its limit."""
+    captured = df[
+        (df.planning_horizon == horizon) & (df.segment == CAPTURED)
+    ].pivot_table(index="scenario", columns="panel", values="value")
+    runs = [run for group, _, run in rows if group is not None]
+    total = captured.loc[runs, ALL_PLANTS]
+    other = total - captured.loc[runs].drop(columns=ALL_PLANTS).sum(axis=1)
+    if (total.round() == 0).all():
         return ""
-    values = " / ".join(f"{limits[h]:,.0f}" for h in shown)
-    years = " / ".join(str(h) for h in shown)
+
+    def amounts(series: pd.Series) -> str:
+        if series.round().nunique() == 1:
+            return f"{series.iloc[0]:,.0f} Mt in each run"
+        cases = " / ".join(case for group, case, _ in rows if group is not None)
+        return " / ".join(f"{v:,.0f}" for v in series) + f" Mt ({cases})"
+
+    limit = {int(y): v for y, v in potential.items()}.get(horizon)
+    limit = f", with a storage limit of {limit:,.0f} Mt" if limit is not None else ""
     return (
-        f"CO2 stored from all plants, including those not shown, is limited to "
-        f"{values} Mt in {years}."
+        f"CO2 captured by all plants: {amounts(total)}{limit}; of this, "
+        f"{amounts(other)} by plants not shown (e.g. biomass-to-methanol)."
     )
 
 
@@ -353,21 +377,36 @@ if __name__ == "__main__":
 
     config = snakemake.params.carbon_capture
     runs = list(snakemake.params.runs)
-    horizons = [int(h) for h in snakemake.params.planning_horizons]
+    horizons = [int(h) for h in config["horizons"]]
     panels = config["panels"]
 
     df = carbon_capture_table(snakemake.input.balances, runs, horizons, panels)
-    rows = row_layout(snakemake.params.run_labels, runs)
-    notes = list(config.get("notes", []))
-    note = sequestration_note(snakemake.params.sequestration_potential, horizons)
-    if note:
-        notes.append(note)
-
-    fig = plot_carbon_capture(df, rows, horizons, panels, config["colors"], notes)
-    fig.savefig(snakemake.output.plot, dpi=300, facecolor=SURFACE)
-    plt.close(fig)
-    logger.info(
-        f"Plotted the carbon capture of {len(runs)} runs to {snakemake.output.plot}."
-    )
+    values = df.set_index(["panel", "scenario", "planning_horizon", "segment"]).value
+    outputs = iter(snakemake.output.plots)
+    for name, figure in config["figures"].items():
+        rows = run_rows(config["reference"], figure["groups"])
+        for horizon in horizons:
+            notes = list(config.get("notes", []))
+            note = total_note(
+                df, horizon, rows, snakemake.params.sequestration_potential
+            )
+            if note:
+                notes.append(note)
+            output = next(outputs)
+            fig = plot_horizon(
+                values,
+                horizon,
+                rows,
+                panels,
+                config["colors"],
+                config["title"],
+                figure["subtitle"],
+                notes,
+            )
+            fig.savefig(output, dpi=300, facecolor=SURFACE)
+            plt.close(fig)
+            logger.info(
+                f"Plotted the carbon capture of {name} in {horizon} to {output}."
+            )
 
     df.round({"value": 3}).to_csv(snakemake.output.csv, index=False)
