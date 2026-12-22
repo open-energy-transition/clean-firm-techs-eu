@@ -25,6 +25,7 @@ run:
   - transmission-volume-1.25
   - co2-sink-500
   - co2-sink-100
+  - nuclear-phase-out
 
 catf_model:
   post_processing:
@@ -51,3 +52,5 @@ catf_model:
         CO2 sink price:
           500 EUR/tCO2: co2-sink-500
           100 EUR/tCO2: co2-sink-100
+        Nuclear:
+          Phase-out from 2040: nuclear-phase-out
