@@ -52,10 +52,10 @@ sensitivity:
       label_min: 10
       small_text: <10
       title: "Emissions above CO2 target,\nchange from baseline [Mt/a]"
-    # 2030 has no CO2 cap
+    # 2030: the CO2 cap is met, so nothing is above target
     horizons: [2040, 2050]
     display_reference: final:baseline
-    # The CO2 cap (co2_budget of config.base.yaml) of each horizon
+    # The CO2 cap (co2_budget: upper) of each horizon
     targets:
       2040: "{cap} Mt"
       2050: net zero
