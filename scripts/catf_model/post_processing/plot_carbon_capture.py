@@ -14,11 +14,13 @@ CO2 captured of a panel is the CO2 its plants send to the ``co2 stored`` bus.
 
 One figure per entry of ``catf_model.post_processing.carbon_capture.figures``
 (e.g. the carbon capture runs, all advanced technologies together) and planning
-horizon in ``catf_model.post_processing.carbon_capture.horizons``: per panel, a
-stacked bar for the reference run (e.g. baseline) and for each run of the
-figure's groups (e.g. lower and higher cost), with the values in the segments and
-the CO2 captured of the row in the column on the right. The notes end with the
-CO2 captured by all plants, including those of no panel.
+horizon in ``catf_model.post_processing.carbon_capture.horizons``, in the style
+of the report figures: a headline title stating the finding (``titles``), per
+panel a stacked bar for the reference run (e.g. baseline) and for each run of the
+figure's groups (e.g. low and high cost), with the values in the segments and
+the CO2 captured of the row in the column on the right, and a caption (the
+figure's ``caption`` and the shared ``caption_notes``) with the CO2 captured by
+all plants and the CO2 storage limit filled in.
 
 Also writes the plotted values as a long-format CSV with the columns scenario,
 planning_horizon, panel, segment, value and unit; the CO2 captured of a panel is
@@ -49,16 +51,19 @@ ALL_PLANTS = "All plants"
 CO2_STORED = "co2 stored"
 # Segment of the plants fitted with carbon capture
 CAPTURE_SEGMENT = "Fitted with carbon capture"
-# Characters per line of the notes
-NOTE_WIDTH = 140
+# Characters per line of the title and of the caption
+TITLE_WIDTH = 75
+CAPTION_WIDTH = 130
+# Most legend entries in one row; more wrap onto two rows
+LEGEND_MAX = 5
 # Smallest segment, as a share of the largest bar of the panel, labelled inside
 LABEL_MIN = 0.07
 
 plt.rcParams.update(
     {
         "font.family": "sans-serif",
-        "font.size": 6.5,
-        "legend.fontsize": 6.5,
+        "font.size": 7,
+        "legend.fontsize": 7,
         "pdf.fonttype": 42,
     }
 )
@@ -118,7 +123,7 @@ def carbon_capture_table(
 
 def run_rows(reference: str, groups: dict) -> list[tuple[str | None, str, str]]:
     """Returns the rows top to bottom as (group, case, run): the reference run, then the runs of each group."""
-    rows = [(None, reference, reference)]
+    rows = [(None, reference.capitalize(), reference)]
     for group, cases in groups.items():
         rows += [(group, case, run) for case, run in cases.items()]
     return rows
@@ -137,15 +142,16 @@ def plot_horizon(
     panels: dict,
     colors: dict[str, str],
     title: str,
-    subtitle: str,
-    notes: list[str],
+    caption: str,
 ) -> plt.Figure:
     """Plots the panels of one planning horizon, top to bottom, with the CO2 captured on the right."""
-    notes = [textwrap.fill(note, NOTE_WIDTH) for note in notes]
-    note_lines = sum(note.count("\n") + 1 for note in notes)
+    title = textwrap.fill(title, TITLE_WIDTH)
+    caption = textwrap.fill(caption, CAPTION_WIDTH)
+    title_lines = title.count("\n") + 1
+    caption_lines = caption.count("\n") + 1
 
     # Layout in inches: rows of the reference and of each group, a gap between
-    row, gap = 0.2, 0.12
+    row, gap = 0.22, 0.12
     groups = [g for g in dict.fromkeys(g for g, _, _ in rows) if g is not None]
     ys, y = [], 0.0
     for i, (group, _, _) in enumerate(rows):
@@ -154,49 +160,55 @@ def plot_horizon(
         ys.append(y + row / 2)
         y += row
     rows_height = y
-    head, heading_h, panel_gap, legend, note_line = 0.55, 0.24, 0.16, 0.3, 0.11
+
+    # Segments shown (at least 0.5% of the largest bar of their panel), in color order
+    shown = set()
+    for panel, spec in panels.items():
+        data = (
+            values.loc[panel].xs(horizon, level="planning_horizon").unstack("segment")
+        )
+        bars = data.loc[[run for _, _, run in rows], list(spec["segments"])]
+        shown |= set(bars.columns[(bars >= 0.005 * bars.sum(axis=1).max()).any()])
+    used = [segment for segment in colors if segment in shown]
+    legend_cols = len(used) if len(used) <= LEGEND_MAX else -(-len(used) // 2)
+    legend_rows = -(-len(used) // legend_cols) if used else 1
+
+    head = 0.2 + 0.2 * title_lines
+    heading_h, panel_gap, caption_line = 0.26, 0.14, 0.126
+    legend = 0.1 + 0.2 * legend_rows
     height = (
         head
         + len(panels) * (heading_h + rows_height + panel_gap)
         + legend
-        + note_lines * note_line
-        + 0.1
+        + caption_lines * caption_line
+        + 0.12
     )
     fig = plt.figure(figsize=(PAGE_WIDTH, height), facecolor=SURFACE)
-    left, right = 0.25, 0.86
+    left, right = 0.27, 0.86
 
     fig.text(
-        0.01,
-        1 - 0.12 / height,
-        title.format(horizon=horizon),
-        ha="left",
+        0.5,
+        1 - 0.1 / height,
+        title,
+        ha="center",
         va="top",
-        fontsize=9,
+        fontsize=9.5,
         fontweight="bold",
         color=TEXT_PRIMARY,
+        linespacing=1.3,
     )
-    fig.text(
-        0.01,
-        1 - 0.32 / height,
-        subtitle,
-        ha="left",
-        va="top",
-        fontsize=6.5,
-        color=TEXT_SECONDARY,
-    )
-    # Over the CO2 captured column, at the title of the first panel
+    # Over the CO2 captured column, at the header of the first panel
     fig.text(
         0.99,
         1 - (head + heading_h / 2) / height,
-        f"{CAPTURED}\n(Mt)",
+        "CO₂ captured\n[Mt]",
         ha="right",
         va="center",
-        fontsize=6.5,
+        fontsize=7.5,
         fontweight="bold",
         color=TEXT_PRIMARY,
     )
 
-    used = []
     top = height - head
     for panel, spec in panels.items():
         segments = list(spec["segments"])
@@ -206,11 +218,12 @@ def plot_horizon(
         xmax = max(
             data.loc[[run for _, _, run in rows], segments].sum(axis=1).max(), 1e-9
         )
-        heading = fig.text(
-            0.01,
+        # Panel header with its unit, centred over the bars
+        fig.text(
+            (left + right) / 2,
             (top - heading_h / 2) / height,
-            panel,
-            ha="left",
+            f"{panel} [{spec['unit']}]",
+            ha="center",
             va="center",
             fontsize=7.5,
             fontweight="bold",
@@ -221,19 +234,7 @@ def plot_horizon(
         ax.set_xlim(0, xmax * 1.25)
         ax.set_ylim(rows_height, 0)
         ax.axis("off")
-        # Unit right of the panel title
-        ax.annotate(
-            spec["unit"],
-            (1, 0.5),
-            xycoords=heading,
-            xytext=(4, 0),
-            textcoords="offset points",
-            ha="left",
-            va="center",
-            fontsize=6,
-            color=TEXT_SECONDARY,
-            annotation_clip=False,
-        )
+        ax.axvline(0, color=TEXT_SECONDARY, linewidth=0.6)
 
         for y, (group, case, run) in zip(ys, rows):
             r = data.loc[run]
@@ -245,7 +246,7 @@ def plot_horizon(
                     continue
                 color = colors[segment]
                 ax.barh(
-                    y, value, left=start, height=row * 0.8, color=color, linewidth=0
+                    y, value, left=start, height=row * 0.78, color=color, linewidth=0
                 )
                 if value >= LABEL_MIN * xmax:
                     ax.text(
@@ -254,15 +255,13 @@ def plot_horizon(
                         f"{value:,.0f}",
                         ha="center",
                         va="center",
-                        fontsize=6,
+                        fontsize=6.5,
                         fontweight="bold" if segment == CAPTURE_SEGMENT else "normal",
                         color=text_color(color),
                     )
                 elif segment == CAPTURE_SEGMENT:
                     small_capture = value
                 start += value
-                if value >= 0.005 * xmax and segment not in used:
-                    used.append(segment)
             if round(small_capture) > 0:
                 ax.text(
                     start + 0.01 * xmax,
@@ -270,18 +269,18 @@ def plot_horizon(
                     f"{small_capture:,.0f} with capture",
                     ha="left",
                     va="center",
-                    fontsize=6,
+                    fontsize=6.5,
                     color=TEXT_PRIMARY,
                 )
             # Case label left of the bar, CO2 captured on the right
             fig.text(
-                left - 0.008,
+                left - 0.01,
                 (bottom + rows_height - y) / height,
                 case,
                 ha="right",
                 va="center",
-                fontsize=6,
-                color=TEXT_SECONDARY,
+                fontsize=7 if group is None else 6.5,
+                color=TEXT_PRIMARY if group is None else TEXT_SECONDARY,
             )
             captured = r[CAPTURED]
             fig.text(
@@ -290,7 +289,7 @@ def plot_horizon(
                 f"{captured:,.0f}" if round(captured) > 0 else "–",
                 ha="right",
                 va="center",
-                fontsize=6.5,
+                fontsize=7,
                 fontweight="bold",
                 color=TEXT_PRIMARY,
             )
@@ -298,66 +297,69 @@ def plot_horizon(
         for group in groups:
             gy = [y for y, (g, _, _) in zip(ys, rows) if g == group]
             fig.text(
-                0.04,
+                0.01,
                 (bottom + rows_height - sum(gy) / len(gy)) / height,
-                textwrap.fill(group, 16),
+                textwrap.fill(group, 15),
                 ha="left",
                 va="center",
-                fontsize=6.5,
+                fontsize=7,
                 color=TEXT_PRIMARY,
             )
         top = bottom - panel_gap
 
-    used = [segment for segment in colors if segment in used]
     fig.legend(
         [plt.Rectangle((0, 0), 1, 1, color=colors[s], linewidth=0) for s in used],
         used,
-        loc="center left",
-        bbox_to_anchor=(0.005, (top + panel_gap - legend / 2) / height),
-        ncol=len(used),
+        loc="center",
+        bbox_to_anchor=(0.5, (top + panel_gap - legend / 2) / height),
+        ncol=legend_cols,
         frameon=False,
-        handlelength=1,
-        handleheight=1,
+        handlelength=1.2,
+        handleheight=1.2,
         columnspacing=1.4,
     )
     fig.text(
         0.01,
         0.06 / height,
-        "\n".join(notes),
+        caption,
         ha="left",
         va="bottom",
-        fontsize=6,
-        color=TEXT_SECONDARY,
-        linespacing=1.4,
+        fontsize=6.5,
+        color=TEXT_PRIMARY,
+        linespacing=1.45,
     )
     return fig
 
 
-def total_note(
-    df: pd.DataFrame, horizon: int, rows: list[tuple], potential: dict
+def amounts(series: pd.Series) -> str:
+    """Returns one rounded value, or the range of the values if they differ."""
+    low, high = round(series.min()), round(series.max())
+    return f"{low:,.0f}" if low == high else f"{low:,.0f}–{high:,.0f}"
+
+
+def caption_text(
+    df: pd.DataFrame,
+    horizon: int,
+    rows: list[tuple],
+    potential: dict,
+    caption: str,
+    notes: str,
 ) -> str:
-    """Returns the note on the CO2 captured by all plants of the runs with capture, and its limit."""
+    """Returns the caption with the CO2 captured, the storage limit and the CO2 of no panel filled in."""
     captured = df[
         (df.planning_horizon == horizon) & (df.segment == CAPTURED)
     ].pivot_table(index="scenario", columns="panel", values="value")
     runs = [run for group, _, run in rows if group is not None]
     total = captured.loc[runs, ALL_PLANTS]
     other = total - captured.loc[runs].drop(columns=ALL_PLANTS).sum(axis=1)
-    if (total.round() == 0).all():
-        return ""
-
-    def amounts(series: pd.Series) -> str:
-        if series.round().nunique() == 1:
-            return f"{series.iloc[0]:,.0f} Mt in each run"
-        cases = " / ".join(case for group, case, _ in rows if group is not None)
-        return " / ".join(f"{v:,.0f}" for v in series) + f" Mt ({cases})"
-
     limit = {int(y): v for y, v in potential.items()}.get(horizon)
-    limit = f", with a storage limit of {limit:,.0f} Mt" if limit is not None else ""
-    return (
-        f"CO2 captured by all plants: {amounts(total)}{limit}; of this, "
-        f"{amounts(other)} by plants not shown (e.g. biomass-to-methanol)."
+    text = caption.format(
+        horizon=horizon,
+        captured=amounts(total),
+        other=amounts(other),
+        limit=f"{limit:,.0f}" if limit is not None else "–",
     )
+    return f"{text} {notes}".strip()
 
 
 if __name__ == "__main__":
@@ -385,13 +387,16 @@ if __name__ == "__main__":
     outputs = iter(snakemake.output.plots)
     for name, figure in config["figures"].items():
         rows = run_rows(config["reference"], figure["groups"])
+        titles = {int(h): t for h, t in figure["titles"].items()}
         for horizon in horizons:
-            notes = list(config.get("notes", []))
-            note = total_note(
-                df, horizon, rows, snakemake.params.sequestration_potential
+            caption = caption_text(
+                df,
+                horizon,
+                rows,
+                snakemake.params.sequestration_potential,
+                figure["caption"],
+                config.get("caption_notes", ""),
             )
-            if note:
-                notes.append(note)
             output = next(outputs)
             fig = plot_horizon(
                 values,
@@ -399,9 +404,8 @@ if __name__ == "__main__":
                 rows,
                 panels,
                 config["colors"],
-                config["title"],
-                figure["subtitle"],
-                notes,
+                titles[horizon],
+                caption,
             )
             fig.savefig(output, dpi=300, facecolor=SURFACE)
             plt.close(fig)

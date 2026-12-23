@@ -80,40 +80,74 @@ catf_model:
       reference: baseline
       # One figure per entry and planning horizon (plots/carbon_capture_<name>_
       # <horizon>.png): groups of runs below the reference (group label -> case
-      # label -> run) and the subtitle
+      # label -> run), the headline title per horizon, and the first sentences of
+      # the caption. Titles state the finding: check them when the results change.
+      # In captions, {horizon} is the planning horizon, {captured} the CO2 captured
+      # by all plants of the runs, {limit} the CO2 storage limit
+      # (sector.co2_sequestration_potential) and {other} the CO2 captured by
+      # plants of no panel, all in Mt.
       figures:
         ccs:
           groups:
             Carbon capture:
-              lower cost: low-ccs
-              higher cost: high-ccs
-          subtitle: >-
-            Carbon capture can be built only in the carbon capture and
-            all-advanced-technology runs; the baseline, without carbon capture, is
-            shown for reference
+              Low cost: low-ccs
+              High cost: high-ccs
+          titles:
+            2040: >-
+              Carbon capture fills the 180 Mt CO₂ storage limit in 2040,
+              mostly at cement and other industrial process plants
+            2050: >-
+              Carbon capture fills the 250 Mt CO₂ storage limit in 2050, mostly at
+              cement plants and on biomass in industry; power plants capture none
+          caption: >-
+            CO₂ captured in {horizon} by sector, in the baseline and with carbon
+            capture at its low or high cost. Carbon capture can be built only in
+            these runs and in the run with all advanced technologies. Both runs
+            capture {captured} Mt, the CO₂ storage limit of {horizon}; {other} Mt
+            of it at plants not shown, such as biofuel production.
         advanced_all:
           groups:
             All advanced technologies:
-              lower cost: low-advanced-all
-              higher cost: high-advanced-all
-          subtitle: >-
-            All five advanced technologies together, including carbon capture; the
-            baseline, without carbon capture, is shown for reference
+              Low cost: low-advanced-all
+              High cost: high-advanced-all
+          titles:
+            2040: >-
+              With all advanced technologies, carbon capture still fills the 180 Mt
+              limit in 2040, almost all at cement plants and on biomass in industry
+            2050: >-
+              With all advanced technologies, over 60% of the 250 Mt captured in
+              2050 is from biomass in industry; biogas and hydrogen no longer use it
+          caption: >-
+            CO₂ captured in {horizon} by sector, in the baseline and with all five
+            advanced technologies, including carbon capture, added together at
+            their low or high cost. Both runs capture {captured} Mt, the CO₂
+            storage limit of {horizon}; {other} Mt of it at plants not shown, such
+            as biofuel production.
       # Carbon capture can be built from 2040
       horizons: [2040, 2050]
-      title: Where carbon capture is used, {horizon}
+      # Caption sentences shared by all figures, after the figure's own
+      caption_notes: >-
+        The bars show the CO₂ or the fuel of each sector; the blue part is fitted
+        with carbon capture, and the column on the right gives the CO₂ it captures.
+        Cement & processes: CO₂ from industrial processes, mainly cement.
+        Industrial heat: fuel delivered for industrial heat; with carbon capture,
+        10% of the fuel runs the capture plant. Gas comes from the gas network, a
+        mix of fossil gas and biogas. Hydrogen: fossil fuels is steam methane
+        reforming of gas. Capture on biomass and biogas removes CO₂ from the
+        atmosphere. Gas power plants with carbon capture and direct air capture
+        are available but not built.
       # Panels, top to bottom. A segment sums the supply (positive balance) of
       # its carriers at its bus carriers in the energy balances
       # (csvs/energy_balances/<horizon>.csv). captured: carriers whose CO2 sent
       # to the co2 stored bus is shown as CO2 captured of the panel.
       panels:
         Cement & processes:
-          unit: Mt CO2
+          unit: Mt CO₂
           segments:
             Fitted with carbon capture:
               bus_carriers: [co2 stored]
               carriers: [process emissions CC]
-            CO2 released:
+            CO₂ released:
               bus_carriers: [co2]
               carriers: [process emissions, process emissions CC]
           captured: [process emissions CC]
@@ -167,12 +201,7 @@ catf_model:
         Fossil fuels: "#6b6a66"
         Synthetic: "#8a5f82"
         Electrolysis: "#2bb5a5"
-        CO2 released: "#a51d16"
-      notes:
-      - "Cement & processes: CO2 from industrial processes (mainly cement), captured or released."
-      - "Industrial heat: fuel delivered for industrial heat; with carbon capture, 10% of the fuel goes to the capture plant. Gas comes from the gas network, a mix of fossil gas and biogas (see Gas supply)."
-      - "Hydrogen: fossil fuels is steam methane reforming (SMR) of gas without carbon capture."
-      - "CO2 captured: CO2 sent to storage from the plants of the panel."
+        CO₂ released: "#a51d16"
     marginal_prices:
       # Bus carriers to export, or "all" for every bus carrier in the network
       carriers:
