@@ -62,7 +62,7 @@ sensitivity:
     notes:
     - "Cost per unit of final energy: total system cost (Capex + Opex + CO2 cap penalty) divided by the final energy demand of the same run."
     - "Emissions above the CO2 target: net CO2 emissions above the cap (10% of 1990 emissions in 2040, net zero in 2050), emitted at the CO2 price ceiling."
-    - "Advanced technologies are not available in the baseline; each row adds one (the last all five) at the lower or higher cost."
+    - "Advanced technologies are not available in the baseline; each row adds one, the last row all of them, at the lower or higher cost."
     - "Values are shown for changes of at least 1% or 10 Mt; rows with smaller changes only are marked in light grey."
     sections:
       # All established technology costs are scaled by 0.75 and 1.33
@@ -105,4 +105,4 @@ sensitivity:
         reference: baseline
         cases: [Lower cost, Higher cost]
         rows:
-          All five together: [low-advanced-all, high-advanced-all]
+          All advanced technologies: [low-advanced-all, high-advanced-all]
