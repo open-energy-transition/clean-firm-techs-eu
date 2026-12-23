@@ -7,6 +7,8 @@
 <!-- Upcoming Release -->
 <!-- ================= -->
 
+* Add the final scenario set (`config.final.yaml`, 23 runs), from which the report sensitivity figure now takes all its runs ([#96](https://github.com/open-energy-transition/clean-firm-techs-eu/pull/96)).
+
 * Add the sensitivity scenario `nuclear-phase-out`, which keeps the existing and planned nuclear plants of the baseline in 2030 and retires all of them in 2040 and 2050 (`adjustments` in `scenarios.yaml`, in `config.sensitivity.yaml`) ([#95](https://github.com/open-energy-transition/clean-firm-techs-eu/pull/95)).
 
 * Set `marginal_cost` of the geothermal reservoirs to 0.1 EUR/MWh in the EGS scenarios (`adjustments` in `scenarios.yaml`) and `max_hours` to 24h (`config.base.yaml`) to avoid numeric troubles ([#90](https://github.com/open-energy-transition/clean-firm-techs-eu/pull/90)).
