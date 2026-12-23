@@ -11,7 +11,9 @@ is either a list ``[low run, high run]`` or, if both runs change the assumption
 in the same direction so that the reference is not between them (e.g. two
 levels of transmission expansion), a mapping ``{case name: run}`` with the low
 run first; the case names are then shown below the row label instead of
-relying on the "Low case" / "High case" legend. One figure is made per metric:
+relying on the "Low case" / "High case" legend. An entry with a single run,
+``[run]`` or ``{case name: run}`` (e.g. a nuclear phase-out), is shown as one
+marker. One figure is made per metric:
 
 - total system costs: Capex + Opex + CO2 cap penalty (the objective; without the
   penalty, a run that emits more above the cap can look cheaper);
@@ -23,7 +25,8 @@ Costs are read from the ``system_costs.csv`` written by
 of each run. Each figure has one panel per planning horizon with one row per
 pair, showing the change relative to the reference in percent, annotated in
 absolute terms. Rows are sorted by the mean spread of the total system costs
-between the high and low run, the same in all figures.
+between the high and low run (for a single run, its change), the same in all
+figures.
 """
 
 import logging
@@ -47,6 +50,7 @@ BASELINE = "#c3c2b7"
 LOW_COLOR = "#1f6f9f"
 HIGH_COLOR = "#c0602b"
 LINE_COLOR = "#6b7682"
+SINGLE_COLOR = "#5b4b8a"
 
 # Metric -> (name in the plot, unit)
 METRICS = {
@@ -92,17 +96,17 @@ def parse_pairs(
     pairs: dict[str, list[str] | dict[str, str]],
 ) -> tuple[dict[str, list[str]], dict[str, list[str]]]:
     """
-    Returns the [low run, high run] of each pair and the case names of the
-    pairs given as ``{case name: run}``.
+    Returns the [low run, high run] (or [run]) of each pair and the case names
+    of the pairs given as ``{case name: run}``.
     """
     runs, cases = {}, {}
     for label, pair in pairs.items():
         if isinstance(pair, dict):
             cases[label] = list(pair)
             pair = list(pair.values())
-        if len(pair) != 2:
+        if len(pair) not in (1, 2):
             raise ValueError(
-                f"Sensitivity pair '{label}' must have two runs (low, high), got "
+                f"Sensitivity pair '{label}' must have one run or two runs (low, high), got "
                 f"{pair}. Check catf_model.post_processing.sensitivity.pairs."
             )
         runs[label] = list(pair)
@@ -148,13 +152,14 @@ def sensitivity_changes(
     values: pd.Series, pairs: dict[str, list[str]], reference_run: str
 ) -> pd.DataFrame:
     """
-    Returns the change of the low and high run of each pair from the reference
-    run per horizon, absolute and in percent.
+    Returns the change of the low and high run (or the single run) of each pair
+    from the reference run per horizon, absolute and in percent.
     """
     reference = values.xs(reference_run)
     rows = []
-    for label, (low, high) in pairs.items():
-        for case, run in [("low", low), ("high", high)]:
+    for label, pair in pairs.items():
+        cases = zip(["low", "high"], pair) if len(pair) == 2 else [("single", pair[0])]
+        for case, run in cases:
             change = values[run] - reference
             rows.append(
                 pd.DataFrame(
@@ -172,11 +177,15 @@ def sensitivity_changes(
 
 
 def spread_order(df: pd.DataFrame) -> list[str]:
-    """Returns the sensitivities sorted by the mean spread between high and low run."""
+    """
+    Returns the sensitivities sorted by the mean spread between high and low
+    run, or by the mean change of a single run.
+    """
     spread = df.pivot_table(
         index="sensitivity", columns="case", values="change", aggfunc="mean"
-    )
-    return list((spread.high - spread.low).abs().sort_values(ascending=False).index)
+    ).reindex(columns=["low", "high", "single"])
+    spread = (spread.high - spread.low).fillna(spread.single).abs()
+    return list(spread.sort_values(ascending=False).index)
 
 
 def plot_changes(
@@ -188,10 +197,11 @@ def plot_changes(
     cases: dict[str, list[str]],
 ) -> plt.Figure:
     """
-    Plots the low and high change per sensitivity, one panel per horizon.
+    Plots the low and high change (or single change) per sensitivity, one panel
+    per horizon.
 
-    Sensitivities in ``cases`` get their case names (low, high) below the row
-    label, with the markers of the legend.
+    Sensitivities in ``cases`` get their case names below the row label, with
+    the markers of the legend.
     """
     horizons = sorted(df.planning_horizon.unique())
     y = np.arange(len(labels))[::-1]
@@ -214,8 +224,11 @@ def plot_changes(
 
     for ax, horizon in zip(axes, horizons):
         data = df[df.planning_horizon == horizon].set_index(["sensitivity", "case"])
-        low = data.xs("low", level="case").reindex(labels)
-        high = data.xs("high", level="case").reindex(labels)
+        case = data.index.get_level_values("case")
+        low, high, single = (
+            data[case == c].droplevel("case").reindex(labels)
+            for c in ["low", "high", "single"]
+        )
 
         ax.hlines(
             y, low.relative, high.relative, color=LINE_COLOR, linewidth=2, zorder=2
@@ -239,8 +252,24 @@ def plot_changes(
             zorder=3,
             label="High case",
         )
-        for points, offset, va in [(low, -9, "top"), (high, 8, "bottom")]:
+        if single.relative.notna().any():
+            ax.scatter(
+                single.relative,
+                y,
+                s=60,
+                marker="D",
+                color=SINGLE_COLOR,
+                zorder=3,
+                label="Single case",
+            )
+        for points, offset, va in [
+            (low, -9, "top"),
+            (high, 8, "bottom"),
+            (single, 8, "bottom"),
+        ]:
             for yi, (_, row) in zip(y, points.iterrows()):
+                if pd.isna(row.change):
+                    continue
                 ax.annotate(
                     signed(row.change, change_digits),
                     (row.relative, yi),
@@ -278,9 +307,10 @@ def plot_changes(
     # Case names of pairs whose runs are not low and high around the reference
     for yi, label in zip(y, labels):
         if label in cases:
-            low, high = cases[label]
+            names = cases[label]
+            text = f"○ {names[0]}   ■ {names[1]}" if len(names) == 2 else f"◆ {names[0]}"
             axes[0].annotate(
-                f"○ {low}   ■ {high}",
+                text,
                 (0, yi),
                 xycoords=("axes fraction", "data"),
                 xytext=(-8, -9),
@@ -296,12 +326,16 @@ def plot_changes(
         fontsize=9,
         color=TEXT_SECONDARY,
     )
-    handles, names = axes[0].get_legend_handles_labels()
+    # Legend entries of all panels, once each (a panel may have no single case)
+    legend = {}
+    for ax in axes:
+        for handle, name_ in zip(*ax.get_legend_handles_labels()):
+            legend.setdefault(name_, handle)
     fig.legend(
-        handles,
-        names,
+        list(legend.values()),
+        list(legend),
         loc="outside upper right",
-        ncols=2,
+        ncols=len(legend),
         frameon=False,
         fontsize=8,
         labelcolor=TEXT_PRIMARY,

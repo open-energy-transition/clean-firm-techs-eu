@@ -11,6 +11,7 @@ with the planning horizons on the x-axis. The CO2 cap relative to 1990 (from
 """
 
 import logging
+from itertools import cycle
 
 import matplotlib.pyplot as plt
 import pandas as pd
@@ -21,6 +22,12 @@ logger = logging.getLogger(__name__)
 
 METRIC = "net emissions relative to 1990"
 CAP = "cap relative to 1990"
+
+# tab20 without its two reds (red only marks negative aspects); line styles
+# change once all colours are used, so every run stays distinct
+COLORS = [c for i, c in enumerate(plt.get_cmap("tab20").colors) if i not in (6, 7)]
+LINESTYLES = ["-", (0, (4, 1.5)), (0, (1, 1))]
+LEGEND_COLUMNS = 4
 
 
 def read_metric(path: str, metric: str) -> pd.Series:
@@ -52,8 +59,17 @@ if __name__ == "__main__":
     cap = read_metric(snakemake.input.summaries[0], CAP)
 
     fig, ax = plt.subplots(figsize=(8, 5))
-    for run in data.index:
-        ax.plot(data.columns, data.loc[run], marker="o", linewidth=2.3, label=run)
+    styles = ((c, ls) for ls in cycle(LINESTYLES) for c in COLORS)
+    for run, (color, linestyle) in zip(data.index, styles):
+        ax.plot(
+            data.columns,
+            data.loc[run],
+            color=color,
+            linestyle=linestyle,
+            marker="o",
+            linewidth=2,
+            label=run,
+        )
 
     ax.plot(
         cap.index,
@@ -70,10 +86,18 @@ if __name__ == "__main__":
     ax.set_xticks(data.columns)
     ax.set_ylabel("Net emissions relative to 1990 (%)")
     ax.grid(True, linestyle="--", alpha=0.4)
-    ax.legend(title="Scenario")
+    # Legend below the axes, in columns, so it never covers the lines
+    ax.legend(
+        title="Scenario",
+        loc="upper center",
+        bbox_to_anchor=(0.5, -0.14),
+        ncol=min(LEGEND_COLUMNS, len(data) + 1),
+        frameon=False,
+        fontsize=8,
+    )
     fig.tight_layout()
 
-    fig.savefig(snakemake.output.plot, dpi=200)
+    fig.savefig(snakemake.output.plot, dpi=200, bbox_inches="tight")
     plt.close(fig)
     logger.info(
         f"Plotted net CO2 emissions of {len(runs)} runs to {snakemake.output.plot}."
