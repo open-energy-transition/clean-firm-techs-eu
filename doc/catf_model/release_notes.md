@@ -7,6 +7,8 @@
 <!-- Upcoming Release -->
 <!-- ================= -->
 
+* Add the carbon capture plots (`plots/carbon_capture_<figure>_<horizon>.png` of the comparison plots, `catf_model: post_processing: carbon_capture`): where CO2 is captured in cement and processes, industrial heat, gas supply and hydrogen compared with the baseline, for the low and high cost carbon capture runs and for all advanced technologies together, in 2040 and 2050, in the style of the report figures, with a headline title and a caption set per figure ([#97](https://github.com/open-energy-transition/clean-firm-techs-eu/pull/97)).
+
 * Add the final scenario set (`config.final.yaml`, 23 runs), from which the report sensitivity figure now takes all its runs ([#96](https://github.com/open-energy-transition/clean-firm-techs-eu/pull/96)).
 
 * Add the sensitivity scenario `nuclear-phase-out`, which keeps the existing and planned nuclear plants of the baseline in 2030 and retires all of them in 2040 and 2050 (`adjustments` in `scenarios.yaml`, in `config.sensitivity.yaml`) ([#95](https://github.com/open-energy-transition/clean-firm-techs-eu/pull/95)).

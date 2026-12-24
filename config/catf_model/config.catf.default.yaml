@@ -71,6 +71,137 @@ catf_model:
         edges: [175, 200, 225]
         # Hue and lightness both change from band to band (amber -> purple)
         colors: ["#f5b700", "#f0731f", "#c62d42", "#5b1a6e"]
+    # Carbon capture plot (plot_carbon_capture): where CO2 is captured in the
+    # carbon capture runs compared with the reference run, one figure per
+    # planning horizon, with the CO2 captured per row from the co2 stored bus.
+    # Made by catf_post_processing only if the reference and all runs are in
+    # run.name (e.g. the advanced set).
+    carbon_capture:
+      reference: baseline
+      # One figure per entry and planning horizon (plots/carbon_capture_<name>_
+      # <horizon>.png): groups of runs below the reference (group label -> case
+      # label -> run), the headline title per horizon, and the first sentences of
+      # the caption. Titles state the finding: check them when the results change.
+      # In captions, {horizon} is the planning horizon, {captured} the CO2 captured
+      # by all plants of the runs, {limit} the CO2 storage limit
+      # (sector.co2_sequestration_potential) and {other} the CO2 captured by
+      # plants of no panel, all in Mt.
+      figures:
+        ccs:
+          groups:
+            Carbon capture:
+              Low cost: low-ccs
+              High cost: high-ccs
+          titles:
+            2040: >-
+              Carbon capture fills the 180 Mt CO₂ storage limit in 2040,
+              mostly at cement and other industrial process plants
+            2050: >-
+              Carbon capture fills the 250 Mt CO₂ storage limit in 2050, mostly at
+              cement plants and on biomass in industry; power plants capture none
+          caption: >-
+            CO₂ captured in {horizon} by sector, in the baseline and carbon
+            capture scenarios with a low or high cost sensitivity. Carbon capture can be built only in
+            these scenarios and in the scenario with all advanced technologies. Both scenarios
+            capture {captured} Mt across the energy carriers, the CO₂ storage limit of {horizon}; {other} Mt
+            of it at plants not shown, such as biofuel production.
+        advanced_all:
+          groups:
+            All advanced technologies:
+              Low cost: low-advanced-all
+              High cost: high-advanced-all
+          titles:
+            2040: >-
+              With all advanced technologies, carbon capture still fills the 180 Mt
+              limit in 2040, almost all at cement plants and on biomass in industry
+            2050: >-
+              With all advanced technologies, over 60% of the 250 Mt captured in
+              2050 is from biomass in industry; biogas and hydrogen no longer use it
+          caption: >-
+            CO₂ captured in {horizon} by sector, in the baseline and with all five
+            advanced technologies, including carbon capture, added together at
+            their low or high cost. Both scenarios capture {captured} Mt, the CO₂
+            storage limit of {horizon}; {other} Mt of it at plants not shown, such
+            as biofuel production.
+      # Carbon capture can be built from 2040
+      horizons: [2040, 2050]
+      # Caption sentences shared by all figures, after the figure's own
+      caption_notes: >-
+        The bars show the CO₂ in Mt or the fuel of each sector in TWh; the blue part is fitted
+        with carbon capture, and the column on the right gives the CO₂ it captures.
+        Cement & processes: CO₂ from industrial processes, mainly cement.
+        Industrial heat: fuel delivered for industrial heat; with carbon capture,
+        10% of the fuel runs the capture plant. Gas comes from the gas network, a
+        mix of fossil gas and biogas. Hydrogen: fossil fuels is steam methane
+        reforming of gas. Capture on biomass and biogas removes CO₂ from the
+        atmosphere. Gas power plants with carbon capture and direct air capture
+        are available but not built.
+      # Panels, top to bottom. A segment sums the supply (positive balance) of
+      # its carriers at its bus carriers in the energy balances
+      # (csvs/energy_balances/<horizon>.csv). captured: carriers whose CO2 sent
+      # to the co2 stored bus is shown as CO2 captured of the panel.
+      panels:
+        Cement & processes:
+          unit: Mt CO₂
+          segments:
+            Fitted with carbon capture:
+              bus_carriers: [co2 stored]
+              carriers: [process emissions CC]
+            CO₂ released:
+              bus_carriers: [co2]
+              carriers: [process emissions, process emissions CC]
+          captured: [process emissions CC]
+        Industrial heat:
+          unit: TWh
+          segments:
+            Fitted with carbon capture:
+              bus_carriers: [solid biomass for industry, gas for industry]
+              carriers: [solid biomass for industry CC, gas for industry CC]
+            Bioenergy:
+              bus_carriers: [solid biomass for industry]
+              carriers: [solid biomass for industry]
+            Gas (fossil and biogas):
+              bus_carriers: [gas for industry]
+              carriers: [gas for industry]
+          captured: [solid biomass for industry CC, gas for industry CC]
+        Gas supply:
+          unit: TWh
+          segments:
+            Fitted with carbon capture:
+              bus_carriers: [gas]
+              carriers: [biogas to gas CC]
+            Bioenergy:
+              bus_carriers: [gas]
+              carriers: [biogas to gas]
+            Synthetic:
+              bus_carriers: [gas]
+              carriers: [Sabatier]
+            Fossil fuels:
+              bus_carriers: [gas]
+              carriers: [gas]
+          captured: [biogas to gas CC]
+        Hydrogen:
+          unit: TWh
+          segments:
+            Fitted with carbon capture:
+              bus_carriers: [H2]
+              carriers: [SMR CC]
+            Fossil fuels:
+              bus_carriers: [H2]
+              carriers: [SMR]
+            Electrolysis:
+              bus_carriers: [H2]
+              carriers: [H2 Electrolysis]
+          captured: [SMR CC]
+      # One color per segment name, shared by all panels
+      colors:
+        Fitted with carbon capture: "#2a78d6"
+        Bioenergy: "#7c9a2d"
+        Gas (fossil and biogas): "#a3a19b"
+        Fossil fuels: "#6b6a66"
+        Synthetic: "#8a5f82"
+        Electrolysis: "#2bb5a5"
+        CO₂ released: "#a51d16"
     marginal_prices:
       # Bus carriers to export, or "all" for every bus carrier in the network
       carriers:
