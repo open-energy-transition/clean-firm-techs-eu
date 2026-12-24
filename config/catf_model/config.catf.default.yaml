@@ -102,7 +102,7 @@ catf_model:
           caption: >-
             CO₂ captured in {horizon} by sector, in the baseline and carbon
             capture scenarios with a low or high cost sensitivity. Carbon capture can be built only in
-            these scenarios and in the scenario with all advanced technologies. Both runs
+            these scenarios and in the scenario with all advanced technologies. Both scenarios
             capture {captured} Mt across the energy carriers, the CO₂ storage limit of {horizon}; {other} Mt
             of it at plants not shown, such as biofuel production.
         advanced_all:
@@ -120,7 +120,7 @@ catf_model:
           caption: >-
             CO₂ captured in {horizon} by sector, in the baseline and with all five
             advanced technologies, including carbon capture, added together at
-            their low or high cost. Both runs capture {captured} Mt, the CO₂
+            their low or high cost. Both scenarios capture {captured} Mt, the CO₂
             storage limit of {horizon}; {other} Mt of it at plants not shown, such
             as biofuel production.
       # Carbon capture can be built from 2040
