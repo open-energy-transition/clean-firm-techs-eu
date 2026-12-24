@@ -100,10 +100,10 @@ catf_model:
               Carbon capture fills the 250 Mt CO₂ storage limit in 2050, mostly at
               cement plants and on biomass in industry; power plants capture none
           caption: >-
-            CO₂ captured in {horizon} by sector, in the baseline and with carbon
-            capture at its low or high cost. Carbon capture can be built only in
-            these runs and in the run with all advanced technologies. Both runs
-            capture {captured} Mt, the CO₂ storage limit of {horizon}; {other} Mt
+            CO₂ captured in {horizon} by sector, in the baseline and carbon
+            capture scenarios with a low or high cost sensitivity. Carbon capture can be built only in
+            these scenarios and in the scenario with all advanced technologies. Both runs
+            capture {captured} Mt across the energy carriers, the CO₂ storage limit of {horizon}; {other} Mt
             of it at plants not shown, such as biofuel production.
         advanced_all:
           groups:
@@ -127,7 +127,7 @@ catf_model:
       horizons: [2040, 2050]
       # Caption sentences shared by all figures, after the figure's own
       caption_notes: >-
-        The bars show the CO₂ or the fuel of each sector; the blue part is fitted
+        The bars show the CO₂ in Mt or the fuel of each sector in TWh; the blue part is fitted
         with carbon capture, and the column on the right gives the CO₂ it captures.
         Cement & processes: CO₂ from industrial processes, mainly cement.
         Industrial heat: fuel delivered for industrial heat; with carbon capture,
