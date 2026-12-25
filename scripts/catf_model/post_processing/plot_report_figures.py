@@ -37,8 +37,8 @@ CSV:
   the small classes hold.
 - land use: the land for onshore wind and ground-mounted solar in the same
   scenarios, from the capacities of each scenario
-  (``statistics-<run>/statistics/optimal_capacities_<horizon>.csv`` of the set,
-  from ``export_statistics``) over land densities per carrier, one column per
+  (``results/<prefix>/<run>/csvs/statistics/optimal_capacities_<horizon>.csv``
+  of ``export_statistics``, the prefix being that of the set) over land densities per carrier, one column per
   measure of land (total project area and direct footprint).
 """
 
@@ -1208,18 +1208,27 @@ def bar_runs(spec: dict) -> list[tuple[str, str, str]]:
 def capacities(folder: Path, spec: dict) -> pd.DataFrame:
     """
     Returns the electricity capacity (MW) of each carrier in the runs of the
-    bars, from statistics-<run>/statistics/optimal_capacities_<horizon>.csv of
-    the set.
+    bars, from csvs/statistics/optimal_capacities_<horizon>.csv of each run
+    (export_statistics). The runs are in the prefix folder of the set
+    (results/<prefix>/<run>/, with the set in
+    results/<prefix>/comparison_plots/<set>/); else in statistics-<run>/ of the
+    set folder.
     """
     horizons = [int(h) for h in spec["horizons"]]
     base_horizons = [int(h) for h in spec.get("baseline_horizons", horizons)]
     rows = []
     for tech, case, run in bar_runs(spec):
         for h in base_horizons if case == "reference" else horizons:
-            fn = folder / f"statistics-{run}" / "statistics"
-            fn = fn / f"optimal_capacities_{h}.csv"
-            if not fn.exists():
-                raise FileNotFoundError(f"No capacities of {run} in {h}: {fn}")
+            name = f"optimal_capacities_{h}.csv"
+            paths = [
+                folder.parents[1] / run / "csvs" / "statistics" / name,
+                folder / f"statistics-{run}" / "statistics" / name,
+            ]
+            fn = next((p for p in paths if p.exists()), None)
+            if fn is None:
+                raise FileNotFoundError(
+                    f"No capacities of {run} in {h}: none of {[str(p) for p in paths]}"
+                )
             d = pd.read_csv(fn)
             d = d[d.panel == "Electricity"].groupby("carrier").value.sum()
             rows += [

@@ -199,8 +199,8 @@ supply_mix:
       groups: [Gas power, Gas CHP, Gas boilers]
 
 # Land for wind and solar power: the capacities of each run
-# (statistics-<run>/statistics/optimal_capacities_<horizon>.csv of the set,
-# from export_statistics) over the land densities below, as horizontal stacked
+# (results/<prefix>/<run>/csvs/statistics/optimal_capacities_<horizon>.csv,
+# from export_statistics, in the prefix of the set) over the land densities below, as horizontal stacked
 # bars, one column per measure of land, with the baseline of the same year
 # marked on the bars of each technology. Carriers in no class (rooftop PV,
 # offshore wind and all other plants) take no land here.
