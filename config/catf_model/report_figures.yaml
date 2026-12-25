@@ -125,7 +125,7 @@ supply_mix:
   # A note says where the net changes of total supply of a carrier stay
   # below this share of its baseline supply in all runs
   net_min_share: 0.01
-  technologies:
+  technologies: &advanced_runs
     ? "New-build\nadvanced\nnuclear"
     : [low-nuclear, high-nuclear]
     ? "Enhanced\ngeothermal"
@@ -136,7 +136,7 @@ supply_mix:
     ? "Iron-air\nstorage"
     : [low-iron-air, high-iron-air]
   # Apart from the single technologies, under the third title
-  combined:
+  combined: &combined_runs
     ? "All\nadvanced\ntechnologies"
     : [low-advanced-all, high-advanced-all]
   # Below the heading of the combined block: the share of each group of the
@@ -197,3 +197,65 @@ supply_mix:
     Gas:
       color: "#ec4647"
       groups: [Gas power, Gas CHP, Gas boilers]
+
+# Land for wind and solar power: the capacities of each run
+# (results/<prefix>/<run>/csvs/statistics/optimal_capacities_<horizon>.csv,
+# from export_statistics, in the prefix of the set) over the land densities below, as horizontal stacked
+# bars, one column per measure of land, with the baseline of the same year
+# marked on the bars of each technology. Carriers in no class (rooftop PV,
+# offshore wind and all other plants) take no land here.
+land_use:
+  file: land_use
+  # Show the runs as change from the baseline of the same year; else their
+  # land, with the baseline marked on the bars
+  change: true
+  set: final
+  reference: baseline
+  horizons: [2040, 2050]
+  baseline_horizons: [2030, 2040, 2050]
+  technologies: *advanced_runs
+  combined: *combined_runs
+  case_labels: {low: low, high: high}
+  titles:
+  - "Land for wind and solar power in the baseline,\nwithout advanced technologies"
+  - "Change of land for wind and solar power when each advanced technology\nis added at its low or high cost"
+  - "Change of land for wind and solar power when all advanced technologies\nare added together at their low or high cost"
+  # Colours of the supply mix figure
+  classes:
+    Onshore wind:
+      color: "#257de0"
+      carriers: [onwind]
+    Ground-mounted solar:
+      color: "#f2a600"
+      carriers: [solar, solar-hsat]
+  # Widths of the columns of the measures
+  width_ratios: [1.5, 1]
+  # Land densities (MW/km2) of each measure. Onshore wind: total project area
+  # 3.0 MW/km2 and permanent direct impact 0.3 ha/MW (Denholm et al. 2009,
+  # NREL/TP-6A2-45834). Ground-mounted PV: area of the arrays, 2019 medians in
+  # ac capacity, as the model's (Bolinger & Bolinger 2022, IEEE J. Photovolt.
+  # 12(2)): 0.69 MWac/ha fixed-tilt (solar), 0.45 MWac/ha tracking
+  # (solar-hsat).
+  measures:
+  - title: "Total project area [thousand km²]"
+    densities: {onwind: 3.0, solar: 69, solar-hsat: 45}
+    tick_step: 100
+    change_tick_step: 100
+    change_label: "Change of total project area [thousand km²]"
+    digits: 0
+      # A vertical line for scale
+    reference: {value: 302, label: "Area of Italy"}
+  - title: "Direct footprint [thousand km²]"
+    densities: {onwind: 333.3, solar: 69, solar-hsat: 45}
+    tick_step: 5
+    change_tick_step: 5
+    change_label: "Change of direct footprint [thousand km²]"
+    digits: 1
+  # The share of rooftop PV in all PV capacity, given in the notes
+  rooftop: {carrier: solar rooftop, of: [solar, solar-hsat, solar rooftop]}
+  notes:
+  - "Land from the capacities of the model. Onshore wind: 3.0 MW/km² of project area (spacing between turbines, mostly still farmed),"
+  - "of which 0.3 ha/MW (333 MW/km²) is direct footprint of turbines and roads (Denholm et al. 2009, NREL)."
+  - "Ground-mounted PV: 69 MW/km² fixed-tilt and 45 MW/km² tracking, area of the arrays (Bolinger & Bolinger 2022, LBNL)."
+  - "Not counted: rooftop PV ({rooftop} of PV capacity), offshore wind and the land of all other plants,"
+  - "including new-build advanced nuclear and enhanced geothermal."
