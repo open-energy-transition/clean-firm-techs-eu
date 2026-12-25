@@ -25,6 +25,7 @@ scenario, planning_horizon, group, value and unit (TWh or Mt).
 """
 
 import logging
+import textwrap
 
 import matplotlib.pyplot as plt
 import matplotlib.transforms as mtransforms
@@ -207,7 +208,8 @@ def plot_carrier(
         ax.text(
             x[runs == run].mean(),
             -0.1,
-            run,
+            # Long run names wrap at their hyphens to fit under their bars
+            textwrap.fill(run, 18),
             transform=trans,
             ha="center",
             va="top",

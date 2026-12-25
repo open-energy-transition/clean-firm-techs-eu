@@ -156,6 +156,19 @@ co2-sink-100:   # about today's EU ETS price
         carriers:
           co2: 100   # EUR/tCO2
 
+# Nuclear phase-out: existing and planned nuclear plants run as in the baseline
+# in 2030 and are all retired in 2040 and 2050. New-build nuclear is not
+# available, as in the baseline. Its 2030 is the same as the baseline's.
+nuclear-phase-out:
+  adjustments:
+    sector:
+      factor:
+        Link:
+          nuclear:   # existing and planned plants (fixed capacity)
+            p_nom: {2030: 1, 2040: 0, 2050: 0}
+  catf_model:
+    reuse_solved: {run: baseline, horizons: [2030]}
+
 # --- Advanced technologies: buildable from 2040, absolute costs in 2040 and 2050 ---
 # Costs in catf_model.cost_overwrites apply in catf_model.cost_overwrite_years,
 # in technology-data units. Each technology is made buildable with a potential
@@ -291,6 +304,10 @@ high-geothermal:
         Link:
           geothermal heat:   # EGS wells: new build from 2040
             p_nom_max: {2030: 0, 2040: 1, 2050: 1}
+      absolute:
+        StorageUnit: &egs_reservoir_absolute
+          geothermal heat:      # EGS reservoir (flexible operation)
+            marginal_cost: 0.1  # EUR/MWh, to keep the solver stable
   catf_model:
     reuse_solved: *reuse_2030
     cost_overwrites: &egs_cost_overwrites
@@ -314,6 +331,8 @@ low-geothermal:
         Link:
           geothermal heat:
             p_nom_max: {2030: 0, 2040: 1, 2050: 1}
+      absolute:
+        StorageUnit: *egs_reservoir_absolute
   catf_model:
     reuse_solved: *reuse_2030
     cost_overwrites: *egs_cost_overwrites
@@ -521,6 +540,7 @@ high-advanced-all:
       absolute:
         Link:
           <<: [*nuclear_links, *hydrogen_links, *ccs_links]
+        StorageUnit: *egs_reservoir_absolute
       factor: *egs_factor
   catf_model:
     reuse_solved: *reuse_2030
@@ -540,6 +560,7 @@ low-advanced-all:
       absolute:
         Link:
           <<: [*nuclear_links, *hydrogen_links, *ccs_links]
+        StorageUnit: *egs_reservoir_absolute
       factor: *egs_factor
   catf_model:
     reuse_solved: *reuse_2030
