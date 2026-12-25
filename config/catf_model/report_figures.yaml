@@ -60,7 +60,7 @@ sensitivity:
       2040: "{cap} Mt"
       2050: net zero
     notes:
-    - "Cost per unit of final energy: total system cost (Capex + Opex + CO2 cap penalty) divided by the final energy demand of the same run."
+    - "Cost per unit of final energy: total system cost (Capex + Opex + CO2 cap penalty) divided by the final energy demand of the same scenario."
     - "Emissions above the CO2 target: net CO2 emissions above the cap (10% of 1990 emissions in 2040, net zero in 2050), emitted at the CO2 price ceiling."
     - "Advanced technologies are not available in the baseline; each row adds one, the last row all of them, at the lower or higher cost."
     - "Values are shown for changes of at least 1% or 10 Mt; rows with smaller changes only are marked in light grey."
@@ -106,3 +106,94 @@ sensitivity:
         cases: [Lower cost, Higher cost]
         rows:
           All advanced technologies: [low-advanced-all, high-advanced-all]
+
+# Supply of each carrier (one column each) per class as horizontal bars: the
+# reference run on top and below its change in the lower- and higher-cost run
+# of each advanced technology and, apart, of the combined ones, each on its
+# own axis, the changes of all carriers on one scale (tick_step in TWh/a). Groups of
+# catf_model.post_processing.energy_balances.report.groups are merged into
+# classes, stacked from zero in this order; groups in no class are Other.
+supply_mix:
+  file: supply_mix
+  set: final
+  reference: baseline
+  # Horizons of the changes and of the baseline; the advanced technologies
+  # cannot be built before 2040
+  horizons: [2040, 2050]
+  baseline_horizons: [2030, 2040, 2050]
+  carriers: [Electricity, Heat]
+  # A note says where the net changes of total supply of a carrier stay
+  # below this share of its baseline supply in all runs
+  net_min_share: 0.01
+  technologies:
+    ? "New-build\nadvanced\nnuclear"
+    : [low-nuclear, high-nuclear]
+    ? "Enhanced\ngeothermal"
+    : [low-geothermal, high-geothermal]
+    Hydrogen: [low-hydrogen, high-hydrogen]
+    ? "Carbon\ncapture"
+    : [low-ccs, high-ccs]
+    ? "Iron-air\nstorage"
+    : [low-iron-air, high-iron-air]
+  # Apart from the single technologies, under the third title
+  combined:
+    ? "All\nadvanced\ntechnologies"
+    : [low-advanced-all, high-advanced-all]
+  # Below the heading of the combined block: the share of each group of the
+  # class in its supply, per carrier, from the combined runs; then text
+  combined_note:
+    class: Advanced technology
+    lead: "Advanced technology in these bars, as share of its supply:"
+    names:
+      Advanced nuclear CHP: new-build advanced nuclear
+      Electrolysis: electrolysis waste heat
+    text: carbon capture and iron-air storage do not show as supply.
+  # Beside the bars of the lower- and higher-cost runs
+  case_labels: {low: low, high: high}
+  titles:
+  - "Electricity and heat supply in the baseline,\nwithout advanced technologies"
+  - "Change from the baseline when each advanced technology\nis added at its low or high cost"
+  - "Change from the baseline when all advanced technologies\nare added together at their low or high cost"
+  tick_step: 1000
+  other_color: "#c9c9c9"
+  # Other is in the legend if it reaches other_min (TWh/a) in a bar; else a
+  # note below the figure says what it holds and how large it gets
+  other_min: 50
+  # The eight hues of a categorical palette checked for colour vision
+  # deficiency and two more, in an order whose adjacent classes stay apart in
+  # both stacks (dataviz palette validator)
+  classes:
+    Existing & planned nuclear:
+      color: "#f47230"
+      groups: [Existing & planned nuclear, Nuclear]
+    # Brown: a tenth hue, apart from all but biomass green, so kept away from
+    # it; only in the electricity stack
+    Coal & lignite:
+      color: "#8f4f1f"
+      groups: [Coal & lignite]
+    Hydro:
+      color: "#ee7fac"
+      groups: [Hydro]
+    Wind:
+      color: "#257de0"
+      groups: [Wind]
+    Solar:
+      color: "#f2a600"
+      groups: [Solar]
+    Advanced technology:
+      color: "#6a4ce2"
+      groups: [Advanced nuclear CHP, Enhanced geothermal, Fuel cells, Electrolysis, CHP CC, Gas power CC]
+    Heat pumps:
+      color: "#00b894"
+      groups: [Heat pumps]
+    # Plum: a ninth hue outside the categorical palette, checked against all
+    # eight and next to heat pumps and biomass in the heat stack
+    Resistive heaters:
+      color: "#9b2c6e"
+      groups: [Resistive heaters]
+    Biomass:
+      color: "#008a17"
+      groups: [Biomass CHP, Biomass boilers]
+    Gas:
+      color: "#ec4647"
+      groups: [Gas power, Gas CHP, Gas boilers]
