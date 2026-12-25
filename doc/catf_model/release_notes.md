@@ -7,7 +7,7 @@
 <!-- Upcoming Release -->
 <!-- ================= -->
 
-* Add the supply mix figure of the final report (`supply_mix` in `config/catf_model/report_figures.yaml`): horizontal bars of the electricity and heat supply of the baseline in 2030, 2040 and 2050 and its change with each advanced technology, and with all five together, at their low and high cost in 2040 and 2050 (with a note on which advanced technologies supply in the combined runs), with the technology groups merged into ten colour-blind-safe classes ([#92](https://github.com/open-energy-transition/clean-firm-techs-eu/pull/92)).
+* Add the supply mix figure of the final report (`supply_mix` in `config/catf_model/report_figures.yaml`): horizontal bars of the electricity and heat supply of the baseline in 2030, 2040 and 2050 and its change with each advanced technology, and with all advanced technologies together, at their low and high cost in 2040 and 2050 (with a note on which advanced technologies supply in the combined scenarios), with the technology groups merged into ten colour-blind-safe classes ([#92](https://github.com/open-energy-transition/clean-firm-techs-eu/pull/92)).
 
 * Add the final scenario set (`config.final.yaml`, 23 runs), from which the report sensitivity figure now takes all its runs ([#96](https://github.com/open-energy-transition/clean-firm-techs-eu/pull/96)).
 

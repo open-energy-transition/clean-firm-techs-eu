@@ -2,35 +2,39 @@
 #
 # SPDX-License-Identifier: MIT
 r"""
-Plots the figures of the final report, which compare runs of several scenario sets.
+Plots the figures of the final report, which compare scenarios.
 
 The figures are set in ``config/catf_model/report_figures.yaml`` and made from
-the comparison CSVs of each scenario set (``system_costs.csv`` and
+the comparison CSVs of one or more scenario sets (``system_costs.csv`` and
 ``statistics_summary.csv`` of ``export_statistics_summary`` and
-``energy_balances_summary.csv`` of ``plot_energy_balances``), so the sets can
-come from different prefixes or machines. As the runs of a figure span several
-sets, the script runs outside of Snakemake::
+``energy_balances_summary.csv`` of ``plot_energy_balances``). All scenarios of
+the report are in the final set (``config.final.yaml``). The script runs
+outside of Snakemake, so sets from different prefixes or machines can be
+combined::
 
     python scripts/catf_model/post_processing/plot_report_figures.py \\
-        --set established=results/catf/comparison_plots/sensitivity \\
-        --set advanced=results/catf/comparison_plots/advanced \\
-        --set lower-co2-price=<folder> --out results/catf/report_figures
+        [--set final=results/catf/comparison_plots/final] \\
+        [--out results/catf/report_figures]
 
 Two kinds of figures are made, each as PNG and PDF with the plotted values as
 CSV:
 
 - sensitivity: a tornado chart of the change of metrics from the baseline, a
-  bar for the low and the high run of each row, with one block of panels per
-  metric and one panel per planning horizon. Metrics are total system cost
+  bar for the low and the high scenario of each row, with one block of panels
+  per metric and one panel per planning horizon. Metrics are total system cost
   (Capex + Opex + CO2 cap penalty), cost per unit of final energy, net CO2
   emissions (the sum of the CO2 balance of the energy balance summary) and
   emissions above the CO2 target (the CO2 cap penalty divided by the CO2 price
   ceiling of the set).
-- supply mix: the supply of each carrier (one row each) in the baseline, left,
-  and its change when each advanced technology is added at its lower or higher
-  cost, right, with the changes of all carriers on one scale. Supply is the
-  positive balance of a group; groups are merged into a few classes so the
-  colours stay apart.
+- supply mix: horizontal stacked bars of the supply of each carrier (one
+  column each). On top the baseline per planning horizon with its total; below
+  the change from the baseline when each advanced technology is added at its
+  low or high cost, and apart when all advanced technologies are added
+  together, with the net change of total supply as a diamond. The changes of
+  all carriers are on one scale. Supply is the positive balance of a group;
+  groups are merged into a few classes so the colours stay apart, and notes
+  say which advanced technologies supply in the combined scenarios and what
+  the small classes hold.
 """
 
 import argparse
@@ -970,7 +974,7 @@ def plot_supply_mix(df: pd.DataFrame, spec: dict) -> plt.Figure:
             unit = display_unit(df[df.carrier == carrier].unit.iloc[0])
             notes.append(
                 f"Net change of total {carrier.lower()} supply below "
-                f"{spec['net_min_share']:.0%} of the baseline in all runs (at most "
+                f"{spec['net_min_share']:.0%} of the baseline in all scenarios (at most "
                 f"{largest:,.0f} {unit})."
             )
     if notes:

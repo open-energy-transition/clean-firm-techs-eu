@@ -60,7 +60,7 @@ sensitivity:
       2040: "{cap} Mt"
       2050: net zero
     notes:
-    - "Cost per unit of final energy: total system cost (Capex + Opex + CO2 cap penalty) divided by the final energy demand of the same run."
+    - "Cost per unit of final energy: total system cost (Capex + Opex + CO2 cap penalty) divided by the final energy demand of the same scenario."
     - "Emissions above the CO2 target: net CO2 emissions above the cap (10% of 1990 emissions in 2040, net zero in 2050), emitted at the CO2 price ceiling."
     - "Advanced technologies are not available in the baseline; each row adds one, the last row all of them, at the lower or higher cost."
     - "Values are shown for changes of at least 1% or 10 Mt; rows with smaller changes only are marked in light grey."
@@ -137,7 +137,7 @@ supply_mix:
     : [low-iron-air, high-iron-air]
   # Apart from the single technologies, under the third title
   combined:
-    ? "All five\ntogether"
+    ? "All\nadvanced\ntechnologies"
     : [low-advanced-all, high-advanced-all]
   # Below the heading of the combined block: the share of each group of the
   # class in its supply, per carrier, from the combined runs; then text
@@ -153,7 +153,7 @@ supply_mix:
   titles:
   - "Electricity and heat supply in the baseline,\nwithout advanced technologies"
   - "Change from the baseline when each advanced technology\nis added at its low or high cost"
-  - "Change from the baseline when all five are added together\nat their low or high cost"
+  - "Change from the baseline when all advanced technologies\nare added together at their low or high cost"
   tick_step: 1000
   other_color: "#c9c9c9"
   # Other is in the legend if it reaches other_min (TWh/a) in a bar; else a
