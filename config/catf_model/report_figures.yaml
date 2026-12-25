@@ -3,24 +3,20 @@
 # SPDX-License-Identifier: MIT
 
 # Figures of the final report, made by
-# scripts/catf_model/post_processing/plot_report_figures.py. They compare runs
-# of several scenario sets, so they are made outside of Snakemake from the
-# comparison CSVs of each set (system_costs.csv, statistics_summary.csv and
-# energy_balances_summary.csv in results/<prefix>/comparison_plots/<set>/).
+# scripts/catf_model/post_processing/plot_report_figures.py outside of
+# Snakemake from the comparison CSVs of one or more scenario sets
+# (system_costs.csv, statistics_summary.csv and energy_balances_summary.csv in
+# results/<prefix>/comparison_plots/<set>/). All runs are in the final set
+# (config.final.yaml).
 
 # Scenario set -> folder with its comparison CSVs. Override with --set name=path.
 sets:
-  established: results/catf/comparison_plots/sensitivity
-  advanced: results/catf/comparison_plots/advanced
-  # The baseline with the CO2 load sink at 500 instead of 1000 EUR/tCO2. Its
-  # model version must match the established set, as the CO2 price row
-  # compares it with the baseline of that set.
-  lower-co2-price: results/catf-co2-500/comparison_plots/advanced
+  final: results/catf/comparison_plots/final
 
 # Price (EUR/tCO2) at which the CO2 load sink of a set takes emissions above
-# the cap (default 1000), to get those emissions from the CO2 cap penalty
-co2_price_ceiling:
-  lower-co2-price: 500
+# the cap, to get those emissions from the CO2 cap penalty; sets not listed
+# take 1000 (the baseline)
+co2_price_ceiling: {}
 
 # Tornado charts of the change of metrics from a reference run, one figure per
 # entry. Rows are grouped in sections and sorted within a section by their
@@ -46,68 +42,54 @@ sensitivity:
   # (right), sharing the row labels
   sensitivity_cost_and_emissions:
     metrics:
-      - metric: cost_per_energy
-        relative: true
-        label_min: 1
-        small_text: <1
-        title: "Cost per unit of final energy,\nchange from baseline [%]"
-      - metric: co2_target_miss
-        target_line: true
-        label_min: 10
-        small_text: <10
-        title: "Emissions above CO2 target,\nchange from baseline [Mt/a]"
-    # 2030 has no CO2 cap
+    - metric: cost_per_energy
+      relative: true
+      label_min: 1
+      small_text: <1
+      title: "Cost per unit of final energy,\nchange from baseline [%]"
+    - metric: co2_target_miss
+      target_line: true
+      label_min: 10
+      small_text: <10
+      title: "Emissions above CO2 target,\nchange from baseline [Mt/a]"
+    # 2030: the CO2 cap is met, so nothing is above target
     horizons: [2040, 2050]
-    # The established and CO2 price sets were solved before the upstream merge
-    # (#78) and the nuclear split (#73), so their baseline differs from the
-    # advanced one; shown is the baseline of the current model version.
-    display_reference: advanced:baseline
-    # The CO2 cap (co2_budget of config.base.yaml) of each horizon
+    display_reference: final:baseline
+    # The CO2 cap (co2_budget: upper) of each horizon
     targets:
       2040: "{cap} Mt"
       2050: net zero
     notes:
-      - "Cost per unit of final energy: total system cost (Capex + Opex + CO2 cap penalty) divided by the final energy demand of the same run."
-      - "Emissions above the CO2 target: net CO2 emissions above the cap (10% of 1990 emissions in 2040, net zero in 2050), emitted at the CO2 price ceiling."
-      - "Advanced technologies are not available in the baseline; each row adds one (the last all five) at the lower or higher cost."
-      - "Values are shown for changes of at least 1% or 10 Mt; rows with smaller changes only are marked in light grey."
+    - "Cost per unit of final energy: total system cost (Capex + Opex + CO2 cap penalty) divided by the final energy demand of the same scenario."
+    - "Emissions above the CO2 target: net CO2 emissions above the cap (10% of 1990 emissions in 2040, net zero in 2050), emitted at the CO2 price ceiling."
+    - "Advanced technologies are not available in the baseline; each row adds one, the last row all of them, at the lower or higher cost."
+    - "Values are shown for changes of at least 1% or 10 Mt; rows with smaller changes only are marked in light grey."
     sections:
       # All established technology costs are scaled by 0.75 and 1.33
-      "Established technologies,\nalready in the baseline":
-        set: established
+      ? "Established technologies,\nalready in the baseline"
+      : set: final
         reference: baseline
         cases: ["−25% cost", "+33% cost"]
         rows:
           Wind investment cost: [low-wind, high-wind]
           Solar investment cost: [low-solar, high-solar]
           Battery investment cost: [low-battery, high-battery]
-          Gas plant investment cost: [low-gas, high-gas]
-          Biomass plant investment cost: [low-biomass, high-biomass]
-          Gas fuel price: [low-gas-fuel, high-gas-fuel]
-      Demand and transmission:
-        set: established
+      ? "Demand, transmission\nand nuclear"
+      : set: final
         reference: baseline
         rows:
           # Electricity demand of households, services and rail
           Electricity demand:
             "−10%": low-demand
             "+10%": high-demand
-          # Less: EV DSM availability 25%; more: residential heat DSM
-          Demand flexibility:
-            Less: high-need-dsm
-            More: low-need-dsm
           # The baseline keeps today's volume (v1.0)
           Transmission expansion:
-            +25% per horizon: transmission-volume-1.25
             Cost-optimal: transmission-optimal-expansion
-      CO2 price:
-        set: established
-        reference: baseline
-        rows:
-          CO2 price ceiling:
-            "500 instead of 1,000 EUR/t": "lower-co2-price:baseline"
-      "Advanced technologies,\nadded to the baseline":
-        set: advanced
+          # Existing and planned plants as in the baseline in 2030, none after
+          Nuclear phase-out:
+            From 2040: nuclear-phase-out
+      ? "Advanced technologies,\nadded to the baseline"
+      : set: final
         reference: baseline
         cases: [Lower cost, Higher cost]
         rows:
@@ -118,12 +100,12 @@ sensitivity:
           Iron-air storage: [low-iron-air, high-iron-air]
       # Apart from the single technologies, as they compete for the same role
       # and their effects do not add up
-      "All advanced technologies,\nadded together":
-        set: advanced
+      ? "All advanced technologies,\nadded together"
+      : set: final
         reference: baseline
         cases: [Lower cost, Higher cost]
         rows:
-          All five together: [low-advanced-all, high-advanced-all]
+          All advanced technologies: [low-advanced-all, high-advanced-all]
 
 # Supply of each carrier (one column each) per class as horizontal bars: the
 # reference run on top and below its change in the lower- and higher-cost run
@@ -133,7 +115,7 @@ sensitivity:
 # classes, stacked from zero in this order; groups in no class are Other.
 supply_mix:
   file: supply_mix
-  set: advanced
+  set: final
   reference: baseline
   # Horizons of the changes and of the baseline; the advanced technologies
   # cannot be built before 2040
@@ -144,14 +126,19 @@ supply_mix:
   # below this share of its baseline supply in all runs
   net_min_share: 0.01
   technologies: &advanced_runs
-    "New-build\nadvanced\nnuclear": [low-nuclear, high-nuclear]
-    "Enhanced\ngeothermal": [low-geothermal, high-geothermal]
+    ? "New-build\nadvanced\nnuclear"
+    : [low-nuclear, high-nuclear]
+    ? "Enhanced\ngeothermal"
+    : [low-geothermal, high-geothermal]
     Hydrogen: [low-hydrogen, high-hydrogen]
-    "Carbon\ncapture": [low-ccs, high-ccs]
-    "Iron-air\nstorage": [low-iron-air, high-iron-air]
+    ? "Carbon\ncapture"
+    : [low-ccs, high-ccs]
+    ? "Iron-air\nstorage"
+    : [low-iron-air, high-iron-air]
   # Apart from the single technologies, under the third title
   combined: &combined_runs
-    "All five\ntogether": [low-advanced-all, high-advanced-all]
+    ? "All\nadvanced\ntechnologies"
+    : [low-advanced-all, high-advanced-all]
   # Below the heading of the combined block: the share of each group of the
   # class in its supply, per carrier, from the combined runs; then text
   combined_note:
@@ -164,9 +151,9 @@ supply_mix:
   # Beside the bars of the lower- and higher-cost runs
   case_labels: {low: low, high: high}
   titles:
-    - "Electricity and heat supply in the baseline,\nwithout advanced technologies"
-    - "Change from the baseline when each advanced technology\nis added at its low or high cost"
-    - "Change from the baseline when all five are added together\nat their low or high cost"
+  - "Electricity and heat supply in the baseline,\nwithout advanced technologies"
+  - "Change from the baseline when each advanced technology\nis added at its low or high cost"
+  - "Change from the baseline when all advanced technologies\nare added together at their low or high cost"
   tick_step: 1000
   other_color: "#c9c9c9"
   # Other is in the legend if it reaches other_min (TWh/a) in a bar; else a
@@ -222,7 +209,7 @@ land_use:
   # Show the runs as change from the baseline of the same year; else their
   # land, with the baseline marked on the bars
   change: true
-  set: advanced
+  set: final
   reference: baseline
   horizons: [2040, 2050]
   baseline_horizons: [2030, 2040, 2050]
@@ -230,9 +217,9 @@ land_use:
   combined: *combined_runs
   case_labels: {low: low, high: high}
   titles:
-    - "Land for wind and solar power in the baseline,\nwithout advanced technologies"
-    - "Change of land for wind and solar power when each advanced technology\nis added at its low or high cost"
-    - "Change of land for wind and solar power when all five are added together\nat their low or high cost"
+  - "Land for wind and solar power in the baseline,\nwithout advanced technologies"
+  - "Change of land for wind and solar power when each advanced technology\nis added at its low or high cost"
+  - "Change of land for wind and solar power when all advanced technologies\nare added together at their low or high cost"
   # Colours of the supply mix figure
   classes:
     Onshore wind:
@@ -250,25 +237,25 @@ land_use:
   # 12(2)): 0.69 MWac/ha fixed-tilt (solar), 0.45 MWac/ha tracking
   # (solar-hsat).
   measures:
-    - title: "Total project area [thousand km²]"
-      densities: {onwind: 3.0, solar: 69, solar-hsat: 45}
-      tick_step: 100
-      change_tick_step: 100
-      change_label: "Change of total project area [thousand km²]"
-      digits: 0
+  - title: "Total project area [thousand km²]"
+    densities: {onwind: 3.0, solar: 69, solar-hsat: 45}
+    tick_step: 100
+    change_tick_step: 100
+    change_label: "Change of total project area [thousand km²]"
+    digits: 0
       # A vertical line for scale
-      reference: {value: 302, label: "Area of Italy"}
-    - title: "Direct footprint [thousand km²]"
-      densities: {onwind: 333.3, solar: 69, solar-hsat: 45}
-      tick_step: 5
-      change_tick_step: 5
-      change_label: "Change of direct footprint [thousand km²]"
-      digits: 1
+    reference: {value: 302, label: "Area of Italy"}
+  - title: "Direct footprint [thousand km²]"
+    densities: {onwind: 333.3, solar: 69, solar-hsat: 45}
+    tick_step: 5
+    change_tick_step: 5
+    change_label: "Change of direct footprint [thousand km²]"
+    digits: 1
   # The share of rooftop PV in all PV capacity, given in the notes
   rooftop: {carrier: solar rooftop, of: [solar, solar-hsat, solar rooftop]}
   notes:
-    - "Land from the capacities of the model. Onshore wind: 3.0 MW/km² of project area (spacing between turbines, mostly still farmed),"
-    - "of which 0.3 ha/MW (333 MW/km²) is direct footprint of turbines and roads (Denholm et al. 2009, NREL)."
-    - "Ground-mounted PV: 69 MW/km² fixed-tilt and 45 MW/km² tracking, area of the arrays (Bolinger & Bolinger 2022, LBNL)."
-    - "Not counted: rooftop PV ({rooftop} of PV capacity), offshore wind and the land of all other plants,"
-    - "including new-build advanced nuclear and enhanced geothermal."
+  - "Land from the capacities of the model. Onshore wind: 3.0 MW/km² of project area (spacing between turbines, mostly still farmed),"
+  - "of which 0.3 ha/MW (333 MW/km²) is direct footprint of turbines and roads (Denholm et al. 2009, NREL)."
+  - "Ground-mounted PV: 69 MW/km² fixed-tilt and 45 MW/km² tracking, area of the arrays (Bolinger & Bolinger 2022, LBNL)."
+  - "Not counted: rooftop PV ({rooftop} of PV capacity), offshore wind and the land of all other plants,"
+  - "including new-build advanced nuclear and enhanced geothermal."

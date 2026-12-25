@@ -1,0 +1,59 @@
+# Overlay on config.base.yaml for the scenarios of the final report (23 runs):
+# the baseline, the advanced-technology scenarios and a selection of the
+# individual sensitivities, all defined in scenarios.yaml. The baseline is
+# shared with the other scenario sets and solved only once.
+
+run:
+  name:
+  - baseline
+  # Advanced technologies, one at a time and all together
+  - high-nuclear
+  - low-nuclear
+  - high-geothermal
+  - low-geothermal
+  - high-hydrogen
+  - low-hydrogen
+  - high-ccs
+  - low-ccs
+  - high-iron-air
+  - low-iron-air
+  - high-advanced-all
+  - low-advanced-all
+  # Established technology costs
+  - high-battery
+  - low-battery
+  - high-wind
+  - low-wind
+  - high-solar
+  - low-solar
+  # Demand, transmission and nuclear
+  - high-demand
+  - low-demand
+  - transmission-optimal-expansion
+  - nuclear-phase-out
+
+catf_model:
+  post_processing:
+    # Comparison plots in results/catf/comparison_plots/final/
+    comparison: final
+    # Transmission expansion plot: only the cost-optimal expansion is in this set
+    transmission:
+      runs: [transmission-optimal-expansion]
+    # Rows of the system cost sensitivity plot: label -> [low run, high run], or
+    # {case name: run} if the runs do not lie on either side of the baseline
+    sensitivity:
+      pairs:
+        New-build nuclear costs: [low-nuclear, high-nuclear]
+        Enhanced geothermal costs: [low-geothermal, high-geothermal]
+        Hydrogen (electrolysis, fuel cells) costs: [low-hydrogen, high-hydrogen]
+        Carbon capture (CCS, DAC) costs: [low-ccs, high-ccs]
+        Iron-air storage costs: [low-iron-air, high-iron-air]
+        All advanced technologies: [low-advanced-all, high-advanced-all]
+        Battery investment: [low-battery, high-battery]
+        Wind investment: [low-wind, high-wind]
+        Solar investment: [low-solar, high-solar]
+        Electricity demand ±10%: [low-demand, high-demand]
+        Transmission expansion:
+          Cost-optimal: transmission-optimal-expansion
+        Nuclear:
+          Phase-out from 2040: nuclear-phase-out

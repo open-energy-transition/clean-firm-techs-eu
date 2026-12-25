@@ -17,6 +17,7 @@ annotated above each bar. All values are positive, as exported by
 """
 
 import logging
+import textwrap
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -185,7 +186,8 @@ def plot_statistic(
         ax.text(
             x[runs == run].mean(),
             -0.25,
-            run,
+            # Long run names wrap at their hyphens to fit under their bars
+            textwrap.fill(run, 18),
             transform=ax.get_xaxis_transform(),
             ha="center",
             va="top",
